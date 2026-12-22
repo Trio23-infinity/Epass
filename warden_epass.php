@@ -220,6 +220,47 @@ $requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
 $pending = count($requests);
 $maxId = $conn->query("SELECT MAX(id) FROM epass_hostel_requests")->fetchColumn() ?: 0;
 
+$active_tab = $_GET['tab'] ?? 'pending';
+if (!in_array($active_tab, ['pending', 'late', 'history'], true)) {
+    $active_tab = 'pending';
+}
+
+/* ================= LATE TRACKING (1 HR GRACE AFTER PROMISED RETURN) ================= */
+$lateStmt = $conn->prepare("
+    SELECT *,
+           DATE_ADD(CONCAT(return_date, ' ', return_time), INTERVAL 1 HOUR) AS grace_deadline
+    FROM epass_hostel_requests
+    WHERE stu_hostel = 'Yes'
+      AND stu_gender = ?
+      AND principal_status = 1
+      AND cancel_status = 0
+      AND final_verified_status > 0
+      AND return_date IS NOT NULL
+      AND return_time IS NOT NULL
+      AND (
+          (return_status = 1 AND return_actual_time > DATE_ADD(CONCAT(return_date, ' ', return_time), INTERVAL 1 HOUR))
+          OR
+          (return_status = 0 AND NOW() > DATE_ADD(CONCAT(return_date, ' ', return_time), INTERVAL 1 HOUR))
+      )
+    ORDER BY COALESCE(return_actual_time, NOW()) DESC, id DESC
+");
+$lateStmt->execute([$gender]);
+$late_requests = $lateStmt->fetchAll(PDO::FETCH_ASSOC);
+$late_count = count($late_requests);
+
+/* ================= PAST HISTORY SEARCH ================= */
+$history_q = trim((string)($_GET['history_q'] ?? ''));
+$histSql = "SELECT * FROM epass_hostel_requests WHERE stu_hostel = 'Yes' AND stu_gender = ?";
+$histParams = [$gender];
+if ($history_q !== '') {
+    $histSql .= " AND (reg_no LIKE ? OR student_name LIKE ? OR department LIKE ? OR room_no LIKE ?)";
+    $like = '%' . $history_q . '%';
+    array_push($histParams, $like, $like, $like, $like);
+}
+$histSql .= " ORDER BY id DESC LIMIT 60";
+$histStmt = $conn->prepare($histSql);
+$histStmt->execute($histParams);
+$history_rows = $histStmt->fetchAll(PDO::FETCH_ASSOC);
 
 /* ================= TRACK ================= */
 $approved = [];
@@ -438,6 +479,24 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
             </div>
         </div>
 
+        <nav class="epass-tabs" role="tablist" aria-label="RT Dashboard Sections" style="margin-bottom:20px;">
+            <button type="button" class="epass-tab <?php echo $active_tab === 'pending' ? 'active' : ''; ?>" data-tab-target="pending" onclick="switchRtTab('pending', this)">
+                <i data-lucide="clock-3"></i>
+                <span>Pending Approvals</span>
+                <span class="epass-tab-count"><?php echo $pending; ?></span>
+            </button>
+            <button type="button" class="epass-tab <?php echo $active_tab === 'late' ? 'active' : ''; ?>" data-tab-target="late" onclick="switchRtTab('late', this)">
+                <i data-lucide="triangle-alert"></i>
+                <span>Late Tracking</span>
+                <span class="epass-tab-count"><?php echo $late_count; ?></span>
+            </button>
+            <button type="button" class="epass-tab <?php echo $active_tab === 'history' ? 'active' : ''; ?>" data-tab-target="history" onclick="switchRtTab('history', this)">
+                <i data-lucide="layers"></i>
+                <span>Past History</span>
+            </button>
+        </nav>
+
+        <div id="rtPendingPanel" style="<?php echo $active_tab !== 'pending' ? 'display:none;' : ''; ?>">
         <section class="epass-card warden-toolbar">
             <form method="GET" class="warden-filters">
                 <div class="warden-filter-group">
@@ -555,6 +614,188 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                 </tbody>
             </table>
         </section>
+        </div>
+
+        <!-- LATE TRACKING PANEL -->
+        <div id="rtLatePanel" style="<?php echo $active_tab !== 'late' ? 'display:none;' : ''; ?>">
+            <section class="epass-card" style="margin-bottom:16px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+                <div>
+                    <h3 class="epass-card-title" style="margin:0 0 4px;"><i data-lucide="triangle-alert"></i> Late Return Tracking (1-Hour Grace Exceeded)</h3>
+                    <p style="margin:0;font-size:13px;color:var(--text-secondary);">Students who returned after promised return time + 1 hour grace, or are still outside past their grace deadline.</p>
+                </div>
+                <span class="epass-badge epass-badge-danger">Late / Overdue: <?php echo $late_count; ?></span>
+            </section>
+            <section class="epass-table-wrap">
+                <table class="epass-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Dept &amp; Yr</th>
+                            <th>Went Out</th>
+                            <th>Promised Return (+1h Grace)</th>
+                            <th>Actual Return / Status</th>
+                            <th>Parent Contact</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (!$late_requests): ?>
+                            <tr><td colspan="6" style="text-align:center;padding:42px 20px;color:var(--text-muted);font-weight:600;">No late or overdue hostel students!</td></tr>
+                        <?php endif; ?>
+                        <?php foreach ($late_requests as $lr):
+                            $l_init = strtoupper(substr(trim($lr['student_name']), 0, 2));
+                            $grace_ts = strtotime($lr['grace_deadline']);
+                            $actual_ts = !empty($lr['return_actual_time']) ? strtotime($lr['return_actual_time']) : time();
+                            $diff_sec = max(0, $actual_ts - $grace_ts);
+                            $l_hrs = floor($diff_sec / 3600);
+                            $l_mins = floor(($diff_sec % 3600) / 60);
+                            $late_str = $l_hrs > 0 ? "{$l_hrs}h {$l_mins}m" : "{$l_mins}m";
+                        ?>
+                        <tr>
+                            <td data-label="Student">
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <span class="epass-avatar"><?php echo htmlspecialchars($l_init); ?></span>
+                                    <div>
+                                        <div style="font-weight:700;color:var(--text-heading);"><?php echo htmlspecialchars($lr['student_name']); ?></div>
+                                        <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($lr['reg_no']); ?><?php if (!empty($lr['room_no'])): ?> &middot; Room: <?php echo htmlspecialchars($lr['room_no']); ?><?php endif; ?></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="Dept &amp; Yr"><?php echo htmlspecialchars($lr['department']); ?> &middot; <?php echo htmlspecialchars($lr['current_year']); ?> Yr</td>
+                            <td data-label="Went Out"><?php echo safe_date('d M, h:i A', $lr['out_going_time']); ?></td>
+                            <td data-label="Promised Return">
+                                <div><?php echo safe_date('d M, Y', $lr['return_date']) . ' &middot; ' . safe_date('h:i A', $lr['return_time']); ?></div>
+                                <div style="font-size:11.5px;color:var(--text-muted);">Grace until: <?php echo date('d M, h:i A', $grace_ts); ?></div>
+                            </td>
+                            <td data-label="Actual Return">
+                                <?php if ((int)$lr['return_status'] === 1): ?>
+                                    <div style="font-weight:700;color:var(--text-heading);"><?php echo safe_date('d M, h:i A', $lr['return_actual_time']); ?></div>
+                                    <span class="epass-badge epass-badge-warning" style="margin-top:4px;"><i data-lucide="clock-3"></i> Returned Late by <?php echo $late_str; ?></span>
+                                <?php else: ?>
+                                    <span class="epass-badge epass-badge-danger"><i data-lucide="triangle-alert"></i> Still Outside (Overdue <?php echo $late_str; ?>)</span>
+                                <?php endif; ?>
+                            </td>
+                            <td data-label="Parent Contact">
+                                <div class="warden-contacts">
+                                    <?php if (!empty($lr['student_father_no']) && $lr['student_father_no'] != 'Number Not Updated'): ?>
+                                        <a href="tel:<?php echo htmlspecialchars($lr['student_father_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> F: <?php echo htmlspecialchars($lr['student_father_no']); ?></a>
+                                    <?php endif; ?>
+                                    <?php if (!empty($lr['mother_no']) && $lr['mother_no'] != 'Number Not Updated'): ?>
+                                        <a href="tel:<?php echo htmlspecialchars($lr['mother_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> M: <?php echo htmlspecialchars($lr['mother_no']); ?></a>
+                                    <?php endif; ?>
+                                    <?php if (!empty($lr['changed_number'])): ?>
+                                        <a href="tel:<?php echo htmlspecialchars($lr['changed_number']); ?>" class="epass-phone-link alt"><i data-lucide="phone"></i> Alt: <?php echo htmlspecialchars($lr['changed_number']); ?></a>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <!-- PAST HISTORY SEARCH PANEL -->
+        <div id="rtHistoryPanel" style="<?php echo $active_tab !== 'history' ? 'display:none;' : ''; ?>">
+            <section class="epass-card warden-toolbar">
+                <form method="GET" class="warden-filters" style="width:100%;">
+                    <input type="hidden" name="tab" value="history">
+                    <div class="warden-filter-group" style="flex:1;min-width:260px;">
+                        <label class="warden-filter-label">Search Student Past E-Pass History</label>
+                        <div class="epass-input-wrap">
+                            <span class="epass-input-icon"><i data-lucide="search"></i></span>
+                            <input type="text" name="history_q" class="epass-input" value="<?php echo htmlspecialchars($history_q); ?>" placeholder="Enter Reg No, Student Name, Dept, or Room No...">
+                        </div>
+                    </div>
+                    <div class="warden-filter-group" style="align-self:flex-end;">
+                        <button type="submit" class="epass-btn epass-btn-primary"><i data-lucide="search"></i> Search History</button>
+                    </div>
+                    <?php if ($history_q !== ''): ?>
+                    <div class="warden-filter-group" style="align-self:flex-end;">
+                        <a href="warden_epass.php?tab=history" class="epass-btn epass-btn-secondary">Clear</a>
+                    </div>
+                    <?php endif; ?>
+                </form>
+            </section>
+            <section class="epass-table-wrap">
+                <table class="epass-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Purpose</th>
+                            <th>Outgoing Time</th>
+                            <th>Promised Return</th>
+                            <th>Came Inside Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (!$history_rows): ?>
+                            <tr><td colspan="6" style="text-align:center;padding:42px 20px;color:var(--text-muted);font-weight:600;">No past hostel e-pass records found.</td></tr>
+                        <?php endif; ?>
+                        <?php foreach ($history_rows as $hr):
+                            $h_init = strtoupper(substr(trim($hr['student_name']), 0, 2));
+                            $promised_ts = (!empty($hr['return_date']) && !empty($hr['return_time'])) ? strtotime($hr['return_date'] . ' ' . $hr['return_time']) : 0;
+                            $grace_ts = $promised_ts ? ($promised_ts + 3600) : 0;
+                            $actual_ts = !empty($hr['return_actual_time']) ? strtotime($hr['return_actual_time']) : 0;
+                        ?>
+                        <tr>
+                            <td data-label="Student">
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <span class="epass-avatar"><?php echo htmlspecialchars($h_init); ?></span>
+                                    <div>
+                                        <div style="font-weight:700;color:var(--text-heading);"><?php echo htmlspecialchars($hr['student_name']); ?></div>
+                                        <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($hr['reg_no']); ?> &middot; <?php echo htmlspecialchars($hr['department']); ?><?php if (!empty($hr['room_no'])): ?> &middot; Room: <?php echo htmlspecialchars($hr['room_no']); ?><?php endif; ?></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="Purpose">
+                                <div><?php echo htmlspecialchars($hr['purpose']); ?></div>
+                                <?php if (!empty($hr['address'])): ?><div style="font-size:11.5px;color:var(--text-muted);"><?php echo htmlspecialchars($hr['address']); ?></div><?php endif; ?>
+                            </td>
+                            <td data-label="Outgoing Time">
+                                <?php echo !empty($hr['out_going_time']) ? safe_date('d M Y, h:i A', $hr['out_going_time']) : '<span class="muted-na">Not Exited</span>'; ?>
+                            </td>
+                            <td data-label="Promised Return">
+                                <?php echo $promised_ts ? (safe_date('d M Y', $hr['return_date']) . '<br><small style="color:var(--text-secondary);">' . safe_date('h:i A', $hr['return_time']) . '</small>') : '<span class="muted-na">N/A</span>'; ?>
+                            </td>
+                            <td data-label="Came Inside Time">
+                                <?php if ((int)$hr['return_status'] === 1 && $actual_ts): ?>
+                                    <span style="font-weight:600;color:var(--text-heading);"><?php echo safe_date('d M Y, h:i A', $hr['return_actual_time']); ?></span>
+                                <?php else: ?>
+                                    <span class="muted-na">Not Returned</span>
+                                <?php endif; ?>
+                            </td>
+                            <td data-label="Status">
+                                <?php
+                                    if ((int)$hr['cancel_status'] === 1) {
+                                        echo '<span class="epass-badge epass-badge-waiting">Cancelled</span>';
+                                    } elseif ((int)$hr['warden_status'] === -1 || (int)$hr['advisor_status'] === -1 || (int)$hr['hod_status'] === -1 || (int)$hr['principal_status'] === -1) {
+                                        echo '<span class="epass-badge epass-badge-danger">Rejected</span>';
+                                    } elseif ((int)$hr['final_verified_status'] > 0) {
+                                        if ((int)$hr['return_status'] === 1) {
+                                            if ($grace_ts && $actual_ts > $grace_ts) {
+                                                echo '<span class="epass-badge epass-badge-warning">Returned Late</span>';
+                                            } else {
+                                                echo '<span class="epass-badge epass-badge-success">Returned On Time</span>';
+                                            }
+                                        } elseif ($grace_ts && time() > $grace_ts) {
+                                            echo '<span class="epass-badge epass-badge-danger">Still Outside (Late)</span>';
+                                        } else {
+                                            echo '<span class="epass-badge epass-badge-primary">Out on Pass</span>';
+                                        }
+                                    } elseif ((int)$hr['principal_status'] === 1) {
+                                        echo '<span class="epass-badge epass-badge-success">Approved (Not Exited)</span>';
+                                    } else {
+                                        echo '<span class="epass-badge epass-badge-warning">Pending Approval</span>';
+                                    }
+                                ?>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </section>
+        </div>
     </main>
 
     <!-- TRACK MODAL -->
@@ -644,6 +885,26 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
 </div>
 
 <script>
+function switchRtTab(tab, btn) {
+    const p = document.getElementById('rtPendingPanel');
+    const l = document.getElementById('rtLatePanel');
+    const h = document.getElementById('rtHistoryPanel');
+    if (p) p.style.display = (tab === 'pending') ? '' : 'none';
+    if (l) l.style.display = (tab === 'late') ? '' : 'none';
+    if (h) h.style.display = (tab === 'history') ? '' : 'none';
+    const tabsEl = document.querySelector('.epass-tabs');
+    if (tabsEl) {
+        const target = btn || tabsEl.querySelector('.epass-tab[data-tab-target="' + tab + '"]');
+        if (target) {
+            tabsEl.querySelectorAll('.epass-tab').forEach(t => t.classList.remove('active'));
+            target.classList.add('active');
+            if (typeof window.epassUpdateTabIndicator === 'function') {
+                window.epassUpdateTabIndicator(tabsEl);
+            }
+        }
+    }
+}
+
 function selectWardenRow(tr) {
     document.querySelectorAll('#wardenTableBody tr').forEach(r => r.classList.remove('is-selected'));
     if (tr) tr.classList.add('is-selected');

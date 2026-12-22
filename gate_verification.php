@@ -63,6 +63,19 @@ if (isset($_POST['verify_success']) || isset($_POST['manual_verify'])) {
     exit;
 }
 
+// Handle Hostel Student Return (Check-In inside campus)
+if (isset($_POST['verify_return'])) {
+    [$req_table, $req_id] = epassSplitCompositeId($_POST['req_id'] ?? '');
+    $current_time = date("Y-m-d H:i:s");
+    if ($req_id > 0) {
+        $stmt = $conn->prepare("UPDATE epass_hostel_requests SET return_status = 1, return_actual_time = ? WHERE id = ?");
+        $stmt->execute([$current_time, $req_id]);
+    }
+    $reg_no = $_POST['reg_no'] ?? '';
+    header("Location: gate_verification.php?returned=1&reg_no=" . urlencode($reg_no));
+    exit;
+}
+
 $daemon_running = true; // By default assume it's running or will be started by JS
 
 /*
@@ -132,6 +145,7 @@ if (isset($_POST['run_python_face'])) {
 */
 
 $student = null;
+$hostel_return = null;
 $search_error = "";
 $history_records = [];
 
@@ -155,12 +169,25 @@ if (isset($_GET['reg_no'])) {
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
         
         if (!$student) {
-            $search_error = "No active approved e-pass found, or the pass expired 10 minutes ago.";
-            
-            // Fetch history if no active pass found
-            $history_stmt = $conn->prepare("SELECT * FROM $unionSql AS r WHERE reg_no = ? ORDER BY applied_at DESC, id DESC LIMIT 5");
-            $history_stmt->execute([$reg_no]);
-            $history_records = $history_stmt->fetchAll(PDO::FETCH_ASSOC);
+            // Check if this is a hostel student currently outside awaiting return check-in
+            $retStmt = $conn->prepare("
+                SELECT *, 'epass_hostel_requests' AS req_table
+                FROM epass_hostel_requests
+                WHERE reg_no = ? AND principal_status = 1 AND cancel_status = 0
+                  AND final_verified_status > 0 AND return_status = 0
+                ORDER BY id DESC LIMIT 1
+            ");
+            $retStmt->execute([$reg_no]);
+            $hostel_return = $retStmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$hostel_return) {
+                $search_error = "No active approved e-pass found, or the pass expired 10 minutes ago.";
+                
+                // Fetch history if no active pass found
+                $history_stmt = $conn->prepare("SELECT * FROM $unionSql AS r WHERE reg_no = ? ORDER BY applied_at DESC, id DESC LIMIT 5");
+                $history_stmt->execute([$reg_no]);
+                $history_records = $history_stmt->fetchAll(PDO::FETCH_ASSOC);
+            }
         }
     } catch (PDOException $e) {
         $search_error = "Database Error: " . $e->getMessage();
@@ -530,6 +557,49 @@ function getStudentPhoto($reg_no) {
                         </ul>
                     </div>
                 <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if (isset($_GET['returned'])): ?>
+                <div style="background:var(--success-bg);color:var(--success);border:1px solid rgba(21,128,61,0.25);padding:14px 16px;border-radius:12px;margin-bottom:16px;font-weight:700;display:flex;align-items:center;gap:8px;">
+                    <i data-lucide="circle-check"></i> Hostel student return verified and recorded inside campus!
+                </div>
+            <?php endif; ?>
+
+            <?php if ($hostel_return): ?>
+                <?php
+                    $promised_ts = strtotime(($hostel_return['return_date'] ?? '') . ' ' . ($hostel_return['return_time'] ?? ''));
+                    $grace_ts = $promised_ts ? ($promised_ts + 3600) : 0;
+                    $now_ts = time();
+                    $is_late_return = ($grace_ts > 0 && $now_ts > $grace_ts);
+                    $late_diff = $is_late_return ? ($now_ts - $grace_ts) : 0;
+                    $late_hrs = floor($late_diff / 3600);
+                    $late_mins = floor(($late_diff % 3600) / 60);
+                ?>
+                <div class="student-info" id="hostelReturnDetails">
+                    <img src="<?php echo htmlspecialchars(getStudentPhoto($hostel_return['reg_no'])); ?>" class="student-photo" alt="Student Photo">
+                    <div class="student-details">
+                        <p><strong>Name:</strong> <?php echo htmlspecialchars($hostel_return['student_name']); ?></p>
+                        <p><strong>Reg No:</strong> <?php echo htmlspecialchars($hostel_return['reg_no']); ?> <?php if (!empty($hostel_return['room_no'])): ?>&middot; <strong>Room:</strong> <?php echo htmlspecialchars($hostel_return['room_no']); ?><?php endif; ?></p>
+                        <p><strong>Went Out:</strong> <?php echo safe_date('d-M-Y h:i A', $hostel_return['out_going_time']); ?></p>
+                        <p><strong>Promised Return:</strong> <?php echo safe_date('d-M-Y', $hostel_return['return_date']) . ' ' . safe_date('h:i A', $hostel_return['return_time']); ?> <small style="color:var(--text-secondary);">(1 hr grace until <?php echo $grace_ts ? date('d-M h:i A', $grace_ts) : 'N/A'; ?>)</small></p>
+                        <p><strong>Return Status:</strong>
+                            <?php if ($is_late_return): ?>
+                                <span class="epass-badge epass-badge-danger"><i data-lucide="triangle-alert"></i> LATE by <?php echo $late_hrs > 0 ? "{$late_hrs}h {$late_mins}m" : "{$late_mins}m"; ?></span>
+                            <?php else: ?>
+                                <span class="epass-badge epass-badge-success"><i data-lucide="circle-check"></i> On Time / Early (Within Grace)</span>
+                            <?php endif; ?>
+                        </p>
+                        <div style="display:flex;gap:10px;margin-top:15px;">
+                            <form method="POST" style="flex:1;width:100%;" onsubmit="return confirm('Confirm hostel student came back inside campus?')">
+                                <input type="hidden" name="req_id" value="<?php echo htmlspecialchars('epass_hostel_requests:' . $hostel_return['id']); ?>">
+                                <input type="hidden" name="reg_no" value="<?php echo htmlspecialchars($hostel_return['reg_no']); ?>">
+                                <button type="submit" name="verify_return" class="epass-btn epass-btn-primary" style="width:100%;">
+                                    <i data-lucide="check"></i> Verify Return (Came Inside Campus)
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
             <?php endif; ?>
 
             <?php if ($student): ?>
