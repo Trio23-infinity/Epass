@@ -69,6 +69,7 @@ function getEpassApproverNames(PDO $conn, array $request): array {
             "SELECT f_id, f_fname, f_lname, f_designation, f_dept, f_role, cls_id
              FROM erp_faculty
              WHERE f_id != 'TESTEPASS'
+               AND LOWER(TRIM(COALESCE(f_status, 'Active'))) NOT IN ('discontinued', 'inactive')
                AND (
                    f_id IN (?, 'headwarden')
                    OR cls_id = ?

@@ -188,7 +188,8 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
         $stmt = $conn->prepare("SELECT * FROM erp_faculty WHERE f_id = ?");
         $stmt->execute([$userId]);
         $fac = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($fac) {
+        $facStatus = strtolower(trim((string)($fac['f_status'] ?? '')));
+        if ($fac && $facStatus !== 'discontinued' && $facStatus !== 'inactive') {
             $_SESSION['faculty_id'] = $fac['f_id'];
             
             // 1. Advisor Check (must have a class assignment)

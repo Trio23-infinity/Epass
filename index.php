@@ -80,6 +80,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $fac = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($fac) {
+                $facStatus = strtolower(trim((string)($fac['f_status'] ?? '')));
+                if ($facStatus === 'discontinued' || $facStatus === 'inactive') {
+                    $error = 'This faculty account is marked as ' . htmlspecialchars(trim((string)$fac['f_status'])) . ' and is not allowed to sign in.';
+                } else {
                 $_SESSION['user_id'] = $fac['f_id'];
                 $_SESSION['faculty_id'] = $fac['f_id'];
 
@@ -133,6 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header("Location: gate_report.php");
                 }
                 exit;
+                }
             } else {
                 $error = 'No Student Reg No or Faculty ID found for "' . htmlspecialchars($login_id) . '".';
             }
