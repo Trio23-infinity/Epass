@@ -25,6 +25,8 @@ foreach ($caCandidates as $candidate) {
 
 $pdoOptions = [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_PERSISTENT => true,
+    PDO::ATTR_EMULATE_PREPARES => true,
 ];
 if ($sslCa !== null) {
     $pdoOptions[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
@@ -49,6 +51,10 @@ try {
 if (!class_exists('EpassDbSessionHandler')) {
     class EpassDbSessionHandler implements SessionHandlerInterface {
         private PDO $pdo;
+        private ?string $lastId = null;
+        private ?string $lastData = null;
+        private int $lastUpdatedAt = 0;
+
         public function __construct(PDO $pdo) {
             $this->pdo = $pdo;
         }
@@ -56,21 +62,38 @@ if (!class_exists('EpassDbSessionHandler')) {
         public function close(): bool { return true; }
         public function read(string $id): string|false {
             try {
-                $stmt = $this->pdo->prepare("SELECT data FROM epass_sessions WHERE id = ? LIMIT 1");
+                $stmt = $this->pdo->prepare("SELECT data, updated_at FROM epass_sessions WHERE id = ? LIMIT 1");
                 $stmt->execute([$id]);
                 $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                return $row ? (string)$row['data'] : '';
+                if ($row) {
+                    $this->lastId = $id;
+                    $this->lastData = (string)$row['data'];
+                    $this->lastUpdatedAt = (int)($row['updated_at'] ?? 0);
+                    return $this->lastData;
+                }
+                return '';
             } catch (Throwable $e) {
                 return '';
             }
         }
         public function write(string $id, string $data): bool {
             try {
+                $now = time();
+                // Skip redundant TiDB write on read-only polls when session data hasn't changed recently
+                if ($id === $this->lastId && $data === $this->lastData && ($now - $this->lastUpdatedAt) < 300) {
+                    return true;
+                }
                 $stmt = $this->pdo->prepare(
                     "INSERT INTO epass_sessions (id, data, updated_at) VALUES (?, ?, ?)
                      ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = VALUES(updated_at)"
                 );
-                return $stmt->execute([$id, $data, time()]);
+                $ok = $stmt->execute([$id, $data, $now]);
+                if ($ok) {
+                    $this->lastId = $id;
+                    $this->lastData = $data;
+                    $this->lastUpdatedAt = $now;
+                }
+                return $ok;
             } catch (Throwable $e) {
                 return false;
             }

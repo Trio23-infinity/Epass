@@ -41,6 +41,21 @@ function formatFacultyFullName(array $row): string {
 }
 
 function getEpassApproverNames(PDO $conn, array $request): array {
+    $isFemale = strcasecmp(trim((string)($request['stu_gender'] ?? '')), 'Female') === 0;
+    $wardenDesig = $isFemale ? 'Girls Warden' : 'Boys Warden';
+    $clsId = (int)($request['cls_id'] ?? 0);
+    $yr = trim((string)($request['current_year'] ?? ''));
+    $dept = ($yr === 'I' || $yr === '1') ? 'H&S' : trim((string)($request['department'] ?? ''));
+    $normDept = strtoupper(str_replace(['&', ' '], '', $dept));
+
+    $cacheKey = $clsId . '|' . $normDept . '|' . $wardenDesig;
+    if (
+        isset($_SESSION['approver_names_cache'][$cacheKey]) &&
+        (time() - ($_SESSION['approver_names_cache'][$cacheKey]['ts'] ?? 0)) < 600
+    ) {
+        return $_SESSION['approver_names_cache'][$cacheKey]['data'];
+    }
+
     $names = [
         'warden' => '',
         'advisor' => '',
@@ -49,59 +64,59 @@ function getEpassApproverNames(PDO $conn, array $request): array {
     ];
 
     try {
-        // Warden
-        $isFemale = strcasecmp(trim((string)($request['stu_gender'] ?? '')), 'Female') === 0;
-        $wardenDesig = $isFemale ? 'Girls Warden' : 'Boys Warden';
-        $wStmt = $conn->prepare("SELECT f_fname, f_lname FROM erp_faculty WHERE f_designation = ? AND f_id != 'TESTEPASS' ORDER BY f_id ASC LIMIT 1");
-        $wStmt->execute([$wardenDesig]);
-        if ($wRow = $wStmt->fetch(PDO::FETCH_ASSOC)) {
-            $names['warden'] = formatFacultyFullName($wRow);
-        }
+        // Single query to fetch Warden, Advisor(s), HOD, and Principal at once
+        $stmt = $conn->prepare(
+            "SELECT f_id, f_fname, f_lname, f_designation, f_dept, f_role, cls_id
+             FROM erp_faculty
+             WHERE f_id != 'TESTEPASS'
+               AND (
+                   cls_id = ?
+                   OR f_designation IN (?, 'Principal', 'HOD')
+                   OR f_role = 1
+               )
+             ORDER BY f_id ASC"
+        );
+        $stmt->execute([$clsId, $wardenDesig]);
 
-        // Advisor
-        $clsId = (int)($request['cls_id'] ?? 0);
-        if ($clsId > 0) {
-            $aStmt = $conn->prepare("SELECT f_fname, f_lname FROM erp_faculty WHERE cls_id = ? AND f_id != 'TESTEPASS' ORDER BY f_id ASC");
-            $aStmt->execute([$clsId]);
-            $advList = [];
-            while ($aRow = $aStmt->fetch(PDO::FETCH_ASSOC)) {
-                $fn = formatFacultyFullName($aRow);
-                if ($fn !== '') {
-                    $advList[] = $fn;
+        $advList = [];
+        $hodFallback = '';
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $full = formatFacultyFullName($row);
+            if ($full === '') continue;
+
+            $desig = trim((string)($row['f_designation'] ?? ''));
+            if ($names['warden'] === '' && $desig === $wardenDesig) {
+                $names['warden'] = $full;
+            }
+            if ($clsId > 0 && (int)($row['cls_id'] ?? 0) === $clsId) {
+                $advList[] = $full;
+            }
+            if ($names['principal'] === '' && $desig === 'Principal') {
+                $names['principal'] = $full;
+            }
+            if ($normDept !== '' && ($desig === 'HOD' || (int)($row['f_role'] ?? 0) === 1)) {
+                $rowNormDept = strtoupper(str_replace(['&', ' '], '', (string)($row['f_dept'] ?? '')));
+                if ($rowNormDept === $normDept) {
+                    if ($desig === 'HOD' && $names['hod'] === '') {
+                        $names['hod'] = $full;
+                    } elseif ($hodFallback === '') {
+                        $hodFallback = $full;
+                    }
                 }
             }
-            if (!empty($advList)) {
-                $names['advisor'] = implode(', ', $advList);
-            }
         }
 
-        // HOD (1st year uses H&S HOD)
-        $yr = trim((string)($request['current_year'] ?? ''));
-        $dept = ($yr === 'I' || $yr === '1') ? 'H&S' : trim((string)($request['department'] ?? ''));
-        if ($dept !== '') {
-            $hStmt = $conn->prepare(
-                "SELECT f_fname, f_lname FROM erp_faculty
-                 WHERE (f_designation = 'HOD' OR f_role = 1)
-                   AND f_id != 'TESTEPASS'
-                   AND (
-                       f_dept = ?
-                       OR REPLACE(REPLACE(f_dept, '&', ''), ' ', '') = REPLACE(REPLACE(?, '&', ''), ' ', '')
-                   )
-                 ORDER BY (f_designation = 'HOD') DESC, f_id ASC
-                 LIMIT 1"
-            );
-            $hStmt->execute([$dept, $dept]);
-            if ($hRow = $hStmt->fetch(PDO::FETCH_ASSOC)) {
-                $names['hod'] = formatFacultyFullName($hRow);
-            }
+        if (!empty($advList)) {
+            $names['advisor'] = implode(', ', $advList);
+        }
+        if ($names['hod'] === '' && $hodFallback !== '') {
+            $names['hod'] = $hodFallback;
         }
 
-        // Principal
-        $pStmt = $conn->prepare("SELECT f_fname, f_lname FROM erp_faculty WHERE f_designation = 'Principal' AND f_id != 'TESTEPASS' ORDER BY f_id ASC LIMIT 1");
-        $pStmt->execute();
-        if ($pRow = $pStmt->fetch(PDO::FETCH_ASSOC)) {
-            $names['principal'] = formatFacultyFullName($pRow);
-        }
+        $_SESSION['approver_names_cache'][$cacheKey] = [
+            'ts' => time(),
+            'data' => $names,
+        ];
     } catch (Throwable $e) {
         // Gracefully fall back to empty names if lookup fails
     }
@@ -1387,7 +1402,12 @@ function checkStudentUpdates() {
         .catch(err => console.error('Poll failed:', err));
 }
 <?php if(isset($active) && $active): ?>
-setInterval(checkStudentUpdates, 3000);
+setInterval(() => {
+    if (!document.hidden) checkStudentUpdates();
+}, 8000);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkStudentUpdates();
+});
 <?php endif; ?>
 
 setInterval(() => {

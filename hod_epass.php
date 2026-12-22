@@ -958,7 +958,12 @@ function checkUpdates() {
         })
         .catch(() => {});
 }
-setInterval(checkUpdates, 3000);
+setInterval(() => {
+    if (!document.hidden) checkUpdates();
+}, 8000);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkUpdates();
+});
 
 document.querySelectorAll('form, select, textarea').forEach(el => {
     el.addEventListener('focusin', () => { pollPaused = true; });
