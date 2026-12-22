@@ -230,10 +230,44 @@ $AUTO_DOWNLOAD_TIME = "11:30";
         font-size: 13px;
         font-weight: 500;
     }
+    .footer-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        line-height: 1.5;
+    }
+    .footer-main { font-weight: 600; }
+    .footer-credits {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 12.5px;
+        color: rgba(255, 255, 255, 0.92);
+    }
+    .footer-icon { flex-shrink: 0; opacity: 0.95; }
+    .footer-batch {
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 999px;
+        padding: 1px 9px;
+        font-size: 11.5px;
+        font-weight: 600;
+        margin-left: 4px;
+        white-space: nowrap;
+    }
     @media (max-width: 600px) {
         .student { flex-direction: column; }
         .student img { width: 100%; height: auto; max-height: 220px; }
         .actions button { flex: 1; justify-content: center; }
+        footer { padding: 14px 14px; font-size: 12.5px; }
+        .footer-credits { font-size: 12px; gap: 5px; }
+        .footer-batch { margin-left: 0; margin-top: 2px; }
     }
 </style>
 </head>
@@ -335,7 +369,13 @@ $AUTO_DOWNLOAD_TIME = "11:30";
 </main>
 
 <footer>
-    Grace E-Pass &middot; Grace College of Engineering &middot; Developed by Artificial Intelligence &amp; Data Science Students
+    <div class="footer-inner">
+        <div class="footer-main">Grace E-Pass &middot; Grace College of Engineering</div>
+        <div class="footer-credits">
+            <svg class="footer-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
+            <span>Developed by <strong>R. Mohanprashad</strong>, <strong>A. Sherwin</strong>, <strong>M. Harishkumar</strong>, <strong>S. Ariharasuthan</strong>, <strong>S. Grasan Mahil Raj</strong> <span class="footer-batch">(2023&ndash;2027 Batch &middot; AI &amp; DS)</span></span>
+        </div>
+    </div>
 </footer>
 
 <script>
