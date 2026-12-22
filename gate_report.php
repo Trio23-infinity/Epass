@@ -198,21 +198,24 @@ $dept_options = [
 ];
 
 function getStatusBadge($status, $specific_date = null) {
+    $dot = static function (string $color): string {
+        return '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' . $color . ';vertical-align:middle;margin-right:5px;"></span>';
+    };
     if ($status == 1) {
-        $text = "✓ Approved";
+        $text = $dot('#2e7d32') . 'Approved';
         if ($specific_date && $specific_date !== '0000-00-00 00:00:00') {
             $text .= "<br><span style='font-size: 10px; font-weight: normal; color: #666;'>" . safe_date('d/m H:i', $specific_date) . "</span>";
         }
-        return '<span style="color: #2e7d32; font-weight: bold;">' . $text . '</span>';
+        return '<span style="color: #2e7d32; font-weight: 700; white-space: nowrap;">' . $text . '</span>';
     }
     if ($status == -1 || $status == 2) {
-        $text = "✗ Rejected";
+        $text = $dot('#c62828') . 'Rejected';
         if ($specific_date && $specific_date !== '0000-00-00 00:00:00') {
             $text .= "<br><span style='font-size: 10px; font-weight: normal; color: #666;'>" . safe_date('d/m H:i', $specific_date) . "</span>";
         }
-        return '<span style="color: #c62828; font-weight: bold;">' . $text . '</span>';
+        return '<span style="color: #c62828; font-weight: 700; white-space: nowrap;">' . $text . '</span>';
     }
-    return '<span style="color: #f57c00; font-weight: bold;">â³ Pending</span>';
+    return '<span style="color: #d97706; font-weight: 700; white-space: nowrap;">' . $dot('#d97706') . 'Pending</span>';
 }
 ?>
 <!DOCTYPE html>
@@ -305,19 +308,31 @@ function getStatusBadge($status, $specific_date = null) {
             margin-top: 42px;
         }
         .pdf-mode {
-            width: 1040px !important;
-            max-width: 1040px !important;
+            box-sizing: border-box !important;
+            width: 1000px !important;
+            max-width: 1000px !important;
             margin: 0 !important;
-            padding: 20px 24px 28px !important;
+            padding: 18px 22px 24px !important;
             border: 0 !important;
+            border-radius: 0 !important;
             box-shadow: none !important;
+            background: #ffffff !important;
         }
         .pdf-mode .epass-table-wrap { overflow: visible !important; }
+        .pdf-mode .epass-table {
+            width: 100% !important;
+            table-layout: auto !important;
+        }
         .pdf-mode .epass-table th,
         .pdf-mode .epass-table td {
-            padding: 8px 8px !important;
-            font-size: 11.5px !important;
+            padding: 7px 6px !important;
+            font-size: 11px !important;
             white-space: normal !important;
+            word-break: break-word !important;
+        }
+        .pdf-mode .sign-container {
+            grid-template-columns: repeat(3, 1fr) !important;
+            gap: 20px !important;
         }
         @media (max-width: 768px) {
             .rep-filter-group { width: 100%; min-width: 0; }
@@ -692,20 +707,18 @@ function getStatusBadge($status, $specific_date = null) {
 })();
 
 function generatePDF() {
-    const element = document.getElementById('reportContent');
-    window.scrollTo(0, 0);
-    element.classList.add('pdf-mode');
-    document.body.style.overflow = 'auto';
+    const source = document.getElementById('reportContent');
+    const clone = source.cloneNode(true);
+    clone.classList.add('pdf-mode');
+
     const options = {
         margin: [0.25, 0.25, 0.25, 0.25],
-        filename: '<?php echo $report_title; ?>_<?php echo date("Ymd_His"); ?>.pdf',
+        filename: '<?php echo addslashes($report_title); ?>_<?php echo date("Ymd_His"); ?>.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, width: 1040, windowWidth: 1040 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 1000 },
         jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
     };
-    html2pdf().set(options).from(element).save().then(() => {
-        element.classList.remove('pdf-mode');
-    });
+    html2pdf().set(options).from(clone).save();
 }
 </script>
 <script src="assets/js/epass-ui.js"></script>
