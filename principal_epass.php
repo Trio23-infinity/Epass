@@ -24,7 +24,7 @@ if (isset($_GET['ajax_action'])) {
             $f_year = $_GET['year'] ?? "";
             
             $unionSql = epassUnionSubquery();
-            $sql = "SELECT * FROM $unionSql AS r WHERE hod_status = 1 AND principal_status = 0 AND cancel_status = 0";
+            $sql = "SELECT * FROM $unionSql AS r WHERE hod_status = 1 AND principal_status = 0 AND cancel_status = 0 AND NOT (LOWER(TRIM(stu_hostel)) = 'yes' AND LOWER(TRIM(stu_gender)) = 'male')";
             $params = [];
             
             if ($f_dept === "H&S") {
@@ -222,8 +222,8 @@ $dstmt = $conn->prepare("SELECT DISTINCT department FROM $unionSql AS r WHERE de
 $dstmt->execute();
 $departments = $dstmt->fetchAll(PDO::FETCH_COLUMN);
 
-// Pending Requests
-$sql = "SELECT * FROM $unionSql AS r WHERE hod_status=1 AND principal_status=0 AND cancel_status=0";
+// Pending Requests (exclude Boys Hostel, which goes to Head Warden)
+$sql = "SELECT * FROM $unionSql AS r WHERE hod_status=1 AND principal_status=0 AND cancel_status=0 AND NOT (LOWER(TRIM(stu_hostel)) = 'yes' AND LOWER(TRIM(stu_gender)) = 'male')";
 $params = [];
 if ($filter_dept === "H&S") {
     $sql .= " AND current_year = 1 AND course IN ('B.E', 'B.Tech')";

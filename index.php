@@ -27,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['advisor_id'],
             $_SESSION['hod_id'],
             $_SESSION['warden_id'],
+            $_SESSION['head_warden_id'],
             $_SESSION['principal_id']
         );
 
@@ -92,14 +93,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['warden_id'] = $fac['f_id'];
                 }
 
+                $isHeadWarden = (($fac['f_id'] ?? '') === 'headwarden' || strcasecmp(trim((string)($fac['f_designation'] ?? '')), 'Head warden') === 0);
+                if ($isHeadWarden) {
+                    $_SESSION['head_warden_id'] = $fac['f_id'];
+                }
+
                 $allowed_as_principal = false;
-                $role_candidates = ['role', 'f_role', 'designation', 'f_designation', 'user_type', 'type', 'position', 'f_position', 'is_principal', 'isPrincipal'];
-                foreach ($role_candidates as $rk) {
-                    if (isset($fac[$rk]) && $fac[$rk] !== null) {
-                        $lv = strtolower(trim((string)$fac[$rk]));
-                        if ($lv === 'principal' || strpos($lv, 'principal') !== false || $lv === '1' || $lv === 'yes' || $lv === 'y') {
-                            $allowed_as_principal = true;
-                            break;
+                if (!$isHeadWarden) {
+                    $role_candidates = ['role', 'f_role', 'designation', 'f_designation', 'user_type', 'type', 'position', 'f_position', 'is_principal', 'isPrincipal'];
+                    foreach ($role_candidates as $rk) {
+                        if (isset($fac[$rk]) && $fac[$rk] !== null) {
+                            $lv = strtolower(trim((string)$fac[$rk]));
+                            if ($lv === 'principal' || strpos($lv, 'principal') !== false || $lv === '1' || $lv === 'yes' || $lv === 'y') {
+                                $allowed_as_principal = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -111,6 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 session_write_close();
                 if ($desig === 'Gate Security' || $desig === 'Gate Staff') {
                     header("Location: gate_verification.php");
+                } elseif (isset($_SESSION['head_warden_id'])) {
+                    header("Location: head_warden_epass.php");
                 } elseif (isset($_SESSION['principal_id'])) {
                     header("Location: principal_epass.php");
                 } elseif (isset($_SESSION['warden_id'])) {
@@ -424,6 +434,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <?php if (isset($_SESSION['warden_id'])): ?>
                                 <a href="warden_epass.php" class="epass-btn epass-btn-secondary epass-btn-sm">
                                     <i data-lucide="building-2"></i> RT
+                                </a>
+                            <?php endif; ?>
+                            <?php if (isset($_SESSION['head_warden_id'])): ?>
+                                <a href="head_warden_epass.php" class="epass-btn epass-btn-secondary epass-btn-sm">
+                                    <i data-lucide="shield-check"></i> Head Warden
                                 </a>
                             <?php endif; ?>
                             <?php if (isset($_SESSION['principal_id'])): ?>

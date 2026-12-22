@@ -206,8 +206,14 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
                 $_SESSION['warden_id'] = $fac['f_id'];
             }
             
-            // 4. Principal Check
-            if (!isset($_SESSION['principal_id'])) {
+            // 4. Head Warden Check (Boys Hostel final approver)
+            $isHeadWarden = ($fac['f_id'] === 'headwarden' || strcasecmp(trim((string)($fac['f_designation'] ?? '')), 'Head warden') === 0);
+            if (!isset($_SESSION['head_warden_id']) && $isHeadWarden) {
+                $_SESSION['head_warden_id'] = $fac['f_id'];
+            }
+
+            // 5. Principal Check (exclude Head Warden)
+            if (!isset($_SESSION['principal_id']) && !$isHeadWarden) {
                 $allowed_as_principal = false;
                 $role_candidates = ['role', 'f_role', 'designation', 'f_designation', 'user_type', 'type', 'position', 'f_position', 'is_principal', 'isPrincipal'];
                 foreach ($role_candidates as $rk) {
