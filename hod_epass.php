@@ -15,57 +15,91 @@ if (!function_exists('safe_date')) {
 }
 date_default_timezone_set('Asia/Kolkata');
 
+function getHodProfileCached(PDO $conn, string $facultyId): ?array {
+    if (isset($_SESSION['hod_profile'][$facultyId])) {
+        return $_SESSION['hod_profile'][$facultyId];
+    }
+    $stmt = $conn->prepare("SELECT f_fname,f_lname,f_dept,f_designation,f_role FROM erp_faculty WHERE f_id=? LIMIT 1");
+    $stmt->execute([$facultyId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row) {
+        $_SESSION['hod_profile'][$facultyId] = $row;
+        return $row;
+    }
+    return null;
+}
+
+function matchesYearFilter(array $row, string $y): bool {
+    if ($y === '' || $y === 'all') return true;
+    $cy = (int)($row['current_year'] ?? 0);
+    $cs = (int)($row['cls_sem'] ?? 0);
+    if ($y === '1') return ($cy === 1 || in_array($cs, [1, 2], true));
+    if ($y === '2') return ($cy === 2 || in_array($cs, [3, 4], true));
+    if ($y === '3') return ($cy === 3 || in_array($cs, [5, 6], true));
+    if ($y === '4') return ($cy === 4 || in_array($cs, [7, 8], true));
+    return true;
+}
+
+function buildHodCondition(string $dept): array {
+    if ($dept === 'H&S') {
+        return [
+            "e.current_year = 1 AND (LOWER(TRIM(e.course)) LIKE 'b.e%' OR LOWER(TRIM(e.course)) LIKE 'b.tech%')",
+            []
+        ];
+    }
+    $match_arr = [$dept];
+    $upper = strtoupper($dept);
+    if ($upper === 'CSE') {
+        $match_arr = ['CSE', 'B.E. Computer Science and Engineering', 'M.E. Computer Science', 'M.E. Computer Science & Engineering'];
+    } elseif ($upper === 'ECE') {
+        $match_arr = ['ECE', 'B.E. Electronics and Communication Engineering', 'M.E. Applied Electronics'];
+    } elseif ($upper === 'EEE') {
+        $match_arr = ['EEE', 'B.E. Electrical and Electronics Engineering', 'M.E. Applied Power System Engineering'];
+    } elseif ($upper === 'MECH') {
+        $match_arr = ['MECH', 'B.E. Mechanical Engineering'];
+    } elseif ($upper === 'CIVIL') {
+        $match_arr = ['CIVIL', 'B.E. Civil Engineering'];
+    } elseif ($upper === 'AI&DS' || $upper === 'AIDS') {
+        $match_arr = ['AI&DS', 'B.Tech AI&DS'];
+    } elseif ($upper === 'MBA') {
+        $match_arr = ['MBA'];
+    }
+    $phs = implode(',', array_fill(0, count($match_arr), '?'));
+    $cond = "(e.department IN ($phs) OR e.department LIKE ?) AND (e.current_year != 1 OR (LOWER(TRIM(e.course)) NOT LIKE 'b.e%' AND LOWER(TRIM(e.course)) NOT LIKE 'b.tech%'))";
+    $params = $match_arr;
+    $params[] = "%" . str_replace('&', '%', $dept) . "%";
+    return [$cond, $params];
+}
+
 /* ================= AJAX HANDLER ================= */
 if (isset($_GET['ajax_action'])) {
     header('Content-Type: application/json');
     if ($_GET['ajax_action'] === 'check_updates' && !empty($_SESSION['hod_id'])) {
         try {
             $faculty_id = $_SESSION['hod_id'];
-            $stmt = $conn->prepare("SELECT f_dept FROM erp_faculty WHERE f_id = ?");
-            $stmt->execute([$faculty_id]);
-            $faculty = $stmt->fetch(PDO::FETCH_ASSOC);
+            $faculty = getHodProfileCached($conn, $faculty_id);
 
             if ($faculty) {
                 $dept = $faculty['f_dept'];
-                
-                // HOD Routing Logic (Internal to AJAX)
-                if ($dept == 'H&S') {
-                    $local_cond = "e.current_year = 1 AND (LOWER(TRIM(e.course)) LIKE 'b.e%' OR LOWER(TRIM(e.course)) LIKE 'b.tech%')";
-                    $local_params = [];
-                } else {
-                    $match_arr = [$dept];
-                    if (strtoupper($dept) == 'CSE') $match_arr = ['CSE', 'B.E. Computer Science and Engineering', 'M.E. Computer Science & Engineering'];
-                    elseif (strtoupper($dept) == 'ECE') $match_arr = ['ECE', 'B.E. Electronics and Communication Engineering', 'M.E. Applied Electronics'];
-                    elseif (strtoupper($dept) == 'EEE') $match_arr = ['EEE', 'B.E. Electrical and Electronics Engineering', 'M.E. Applied Power System Engineering'];
-                    elseif (strtoupper($dept) == 'MECH') $match_arr = ['MECH', 'B.E. Mechanical Engineering'];
-                    elseif (strtoupper($dept) == 'CIVIL') $match_arr = ['CIVIL', 'B.E. Civil Engineering'];
-                    elseif (strtoupper($dept) == 'AI&DS' || strtoupper($dept) == 'AIDS') $match_arr = ['AI&DS', 'B.Tech AI&DS'];
-                    elseif (strtoupper($dept) == 'MBA') $match_arr = ['MBA'];
-
-                    $phs = implode(',', array_fill(0, count($match_arr), '?'));
-                    $local_cond = "(e.department IN ($phs) OR e.department LIKE ?) AND (e.current_year != 1 OR (LOWER(TRIM(e.course)) NOT LIKE 'b.e%' AND LOWER(TRIM(e.course)) NOT LIKE 'b.tech%'))";
-                    $local_params = $match_arr;
-                    $local_params[] = "%" . str_replace('&', '%', $dept) . "%";
-                }
+                [$local_cond, $local_params] = buildHodCondition($dept);
 
                 $f_direct = $_GET['direct_year'] ?? "all";
                 $f_verified = $_GET['verified_year'] ?? "all";
 
-                function localYearSQL($y) {
-                    if ($y == "1") return " AND (e.current_year=1 OR c.cls_sem IN (1,2))";
-                    if ($y == "2") return " AND (e.current_year=2 OR c.cls_sem IN (3,4))";
-                    if ($y == "3") return " AND (e.current_year=3 OR c.cls_sem IN (5,6))";
-                    if ($y == "4") return " AND (e.current_year=4 OR c.cls_sem IN (7,8))";
-                    return "";
-                }
-
-                $dYSql = localYearSQL($f_direct);
-                $vYSql = localYearSQL($f_verified);
-
-                // PENDING DIRECT
-                $q = $conn->prepare("SELECT e.* FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $local_cond $dYSql AND e.advisor_status=0 AND e.hod_status=0 AND e.warden_status != -1 AND e.advisor_status != -1 AND e.cancel_status=0 ORDER BY e.id DESC");
+                // Single query for both Direct (advisor_status=0) and Verified (advisor_status=1)
+                $q = $conn->prepare("SELECT e.*, c.cls_sem FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $local_cond AND e.advisor_status IN (0, 1) AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.id DESC");
                 $q->execute($local_params);
-                $direct = $q->fetchAll(PDO::FETCH_ASSOC);
+                $allPending = $q->fetchAll(PDO::FETCH_ASSOC);
+
+                $direct = [];
+                $verified = [];
+                foreach ($allPending as $r) {
+                    if ((int)$r['advisor_status'] === 0 && matchesYearFilter($r, $f_direct)) {
+                        $direct[] = $r;
+                    } elseif ((int)$r['advisor_status'] === 1 && matchesYearFilter($r, $f_verified)) {
+                        $verified[] = $r;
+                    }
+                }
 
                 ob_start();
                 if (!$direct)
@@ -119,11 +153,6 @@ if (isset($_GET['ajax_action'])) {
                     </tr>
                 <?php }
                 $direct_html = ob_get_clean();
-
-                // PENDING VERIFIED
-                $q = $conn->prepare("SELECT e.* FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $local_cond $vYSql AND e.advisor_status=1 AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.id DESC");
-                $q->execute($local_params);
-                $verified = $q->fetchAll(PDO::FETCH_ASSOC);
 
                 ob_start();
                 if (!$verified)
@@ -201,12 +230,10 @@ if (empty($_SESSION['hod_id'])) {
 
 /* ================= FETCH HOD ================= */
 $faculty_id = $_SESSION['hod_id'];
-$stmt = $conn->prepare("SELECT f_fname,f_lname,f_dept,f_designation,f_role FROM erp_faculty WHERE f_id=?");
-$stmt->execute([$faculty_id]);
-$hod = $stmt->fetch(PDO::FETCH_ASSOC);
+$hod = getHodProfileCached($conn, $faculty_id);
 
 if (!$hod || ($hod['f_designation'] != 'HOD' && $hod['f_role'] != 1)) {
-    unset($_SESSION['hod_id']);
+    unset($_SESSION['hod_id'], $_SESSION['hod_profile'][$faculty_id]);
     header("Location: index.php");
     exit;
 }
@@ -217,22 +244,6 @@ $dept = $hod['f_dept'];
 $directYear = $_GET['direct_year'] ?? "all";
 $verifiedYear = $_GET['verified_year'] ?? "all";
 $trackDate = $_GET['track_date'] ?? date('Y-m-d');
-
-function yearSQL($y)
-{
-    if ($y == "1")
-        return " AND (e.current_year=1 OR c.cls_sem IN (1,2))";
-    if ($y == "2")
-        return " AND (e.current_year=2 OR c.cls_sem IN (3,4))";
-    if ($y == "3")
-        return " AND (e.current_year=3 OR c.cls_sem IN (5,6))";
-    if ($y == "4")
-        return " AND (e.current_year=4 OR c.cls_sem IN (7,8))";
-    return "";
-}
-
-$directYearSQL = yearSQL($directYear);
-$verifiedYearSQL = yearSQL($verifiedYear);
 $baseUrl = "hod_epass.php?direct_year=" . $directYear . "&verified_year=" . $verifiedYear;
 
 /* ================= ACTION ================= */
@@ -260,19 +271,23 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             ->execute([$remark, $remark, $time, $_POST['reject_one']]);
     }
 
-    /* Bulk Approve */
-    if (isset($_POST['bulk_approve']) && isset($_POST['selected'])) {
-        foreach ($_POST['selected'] as $id) {
-            $conn->prepare("UPDATE erp_epass_requests SET hod_status=1, advisor_status=1, warden_status=1, hod_remark='Verified by Advisor', hod_action_date=? WHERE id=?")
-                ->execute([$time, $id]);
+    /* Bulk Approve (single batch query) */
+    if (isset($_POST['bulk_approve']) && !empty($_POST['selected'])) {
+        $ids = array_values(array_filter(array_map('intval', (array)$_POST['selected'])));
+        if ($ids) {
+            $phs = implode(',', array_fill(0, count($ids), '?'));
+            $conn->prepare("UPDATE erp_epass_requests SET hod_status=1, advisor_status=1, warden_status=1, hod_remark='Verified by Advisor', hod_action_date=? WHERE id IN ($phs)")
+                ->execute(array_merge([$time], $ids));
         }
     }
 
-    /* Bulk Reject */
-    if (isset($_POST['bulk_reject']) && isset($_POST['selected'])) {
-        foreach ($_POST['selected'] as $id) {
-            $conn->prepare("UPDATE erp_epass_requests SET hod_status=-1, hod_remark='Bulk Rejected', rejected_reason='Bulk Rejected', rejected_by='HOD', hod_action_date=? WHERE id=?")
-                ->execute([$time, $id]);
+    /* Bulk Reject (single batch query) */
+    if (isset($_POST['bulk_reject']) && !empty($_POST['selected'])) {
+        $ids = array_values(array_filter(array_map('intval', (array)$_POST['selected'])));
+        if ($ids) {
+            $phs = implode(',', array_fill(0, count($ids), '?'));
+            $conn->prepare("UPDATE erp_epass_requests SET hod_status=-1, hod_remark='Bulk Rejected', rejected_reason='Bulk Rejected', rejected_by='HOD', hod_action_date=? WHERE id IN ($phs)")
+                ->execute(array_merge([$time], $ids));
         }
     }
 
@@ -280,43 +295,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     exit;
 }
 
-// HOD Routing: 1st year students go to H&S HOD. Others go to their Dept HOD.
-if ($dept == 'H&S') {
-    $hod_cond = "e.current_year = 1 AND (LOWER(TRIM(e.course)) LIKE 'b.e%' OR LOWER(TRIM(e.course)) LIKE 'b.tech%')";
-    $hod_params = [];
-} else {
-    $hod_match_array = [$dept];
-    if (strtoupper($dept) == 'CSE') {
-        $hod_match_array = ['CSE', 'B.E. Computer Science and Engineering', 'M.E. Computer Science'];
-    } elseif (strtoupper($dept) == 'ECE') {
-        $hod_match_array = ['ECE', 'B.E. Electronics and Communication Engineering', 'M.E. Applied Electronics'];
-    } elseif (strtoupper($dept) == 'EEE') {
-        $hod_match_array = ['EEE', 'B.E. Electrical and Electronics Engineering', 'M.E. Applied Power System Engineering'];
-    } elseif (strtoupper($dept) == 'MECH') {
-        $hod_match_array = ['MECH', 'B.E. Mechanical Engineering'];
-    } elseif (strtoupper($dept) == 'CIVIL') {
-        $hod_match_array = ['CIVIL', 'B.E. Civil Engineering'];
-    } elseif (strtoupper($dept) == 'AI&DS' || strtoupper($dept) == 'AIDS') {
-        $hod_match_array = ['AI&DS', 'B.Tech AI&DS'];
-    } elseif (strtoupper($dept) == 'MBA') {
-        $hod_match_array = ['MBA'];
+[$hod_cond, $hod_params] = buildHodCondition($dept);
+
+// Single query for both Direct (advisor_status=0) and Verified (advisor_status=1)
+$q = $conn->prepare("SELECT e.*, c.cls_sem FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.advisor_status IN (0, 1) AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.id DESC");
+$q->execute($hod_params);
+$allPending = $q->fetchAll(PDO::FETCH_ASSOC);
+
+$direct = [];
+$verified = [];
+foreach ($allPending as $s) {
+    if ((int)$s['advisor_status'] === 0 && matchesYearFilter($s, $directYear)) {
+        $direct[] = $s;
+    } elseif ((int)$s['advisor_status'] === 1 && matchesYearFilter($s, $verifiedYear)) {
+        $verified[] = $s;
     }
-
-    $placeholders = implode(',', array_fill(0, count($hod_match_array), '?'));
-    $hod_cond = "(e.department IN ($placeholders) OR e.department LIKE ?) AND (e.current_year != 1 OR (LOWER(TRIM(e.course)) NOT LIKE 'b.e%' AND LOWER(TRIM(e.course)) NOT LIKE 'b.tech%'))";
-    $hod_params = $hod_match_array;
-    $hod_params[] = "%" . str_replace('&', '%', $dept) . "%";
 }
-
-// PENDING DIRECT
-$q = $conn->prepare("SELECT e.* FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond $directYearSQL AND e.advisor_status=0 AND e.hod_status=0 AND e.warden_status != -1 AND e.advisor_status != -1 AND e.cancel_status=0 ORDER BY e.id DESC");
-$q->execute($hod_params);
-$direct = $q->fetchAll(PDO::FETCH_ASSOC);
-
-// PENDING VERIFIED (ADVISOR APPROVED)
-$q = $conn->prepare("SELECT e.* FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond $verifiedYearSQL AND e.advisor_status=1 AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.id DESC");
-$q->execute($hod_params);
-$verified = $q->fetchAll(PDO::FETCH_ASSOC);
 
 $maxId = 0;
 foreach ($direct as $s)
@@ -334,13 +328,15 @@ $showModal = false;
 if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
     $showModal = true;
 
-    $q = $conn->prepare("SELECT e.* FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.hod_status=1 AND DATE(e.hod_action_date)=? AND e.cancel_status=0 ORDER BY e.hod_action_date DESC");
+    $q = $conn->prepare("SELECT e.* FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.hod_status IN (1, -1) AND DATE(e.hod_action_date)=? AND e.cancel_status=0 ORDER BY e.hod_action_date DESC");
     $q->execute(array_merge($hod_params, [$trackDate]));
-    $trackApproved = $q->fetchAll(PDO::FETCH_ASSOC);
-
-    $q = $conn->prepare("SELECT e.* FROM erp_epass_requests e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.hod_status=-1 AND DATE(e.hod_action_date)=? AND e.cancel_status=0 ORDER BY e.hod_action_date DESC");
-    $q->execute(array_merge($hod_params, [$trackDate]));
-    $trackRejected = $q->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $tr) {
+        if ((int)$tr['hod_status'] === 1) {
+            $trackApproved[] = $tr;
+        } else {
+            $trackRejected[] = $tr;
+        }
+    }
 }
 ?>
 
@@ -357,12 +353,19 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
         .hod-main { flex: 1; }
         .hod-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
+            grid-template-columns: 1fr;
+            gap: 24px;
             align-items: start;
         }
-        @media (max-width: 1080px) {
-            .hod-grid { grid-template-columns: 1fr; }
+        .hod-grid > * {
+            min-width: 0;
+        }
+        .hod-grid .epass-table-wrap {
+            overflow-x: auto;
+        }
+        .hod-grid .epass-table td,
+        .hod-grid .epass-table th {
+            vertical-align: middle;
         }
         .hod-col-head {
             display: flex;
@@ -393,11 +396,12 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
             color: var(--primary);
             text-decoration: none;
             font-weight: 600;
+            white-space: nowrap;
         }
-        .epass-phone-link svg { width: 14px; height: 14px; transition: transform 180ms ease; }
+        .epass-phone-link svg { width: 14px; height: 14px; flex-shrink: 0; transition: transform 180ms ease; }
         .epass-phone-link.alt { color: var(--danger); }
-        .muted-na { color: var(--text-muted); font-size: 12px; }
-        .hod-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .muted-na { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+        .hod-actions { display: flex; gap: 8px; flex-wrap: nowrap; white-space: nowrap; }
         .epass-cb { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
         .hod-track-form {
             display: inline-flex;
