@@ -64,13 +64,16 @@
             if (!body) return;
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('width', '18');
+            svg.setAttribute('height', '18');
             svg.setAttribute('fill', 'none');
             svg.setAttribute('stroke', 'currentColor');
             svg.setAttribute('stroke-width', el.getAttribute('data-stroke') || '1.85');
             svg.setAttribute('stroke-linecap', 'round');
             svg.setAttribute('stroke-linejoin', 'round');
             svg.setAttribute('aria-hidden', 'true');
-            if (el.getAttribute('class')) svg.setAttribute('class', el.getAttribute('class'));
+            const extraClass = el.getAttribute('class');
+            svg.setAttribute('class', extraClass ? 'epass-icon ' + extraClass : 'epass-icon');
             svg.innerHTML = body;
             el.replaceWith(svg);
         });

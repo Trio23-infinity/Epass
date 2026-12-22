@@ -308,6 +308,19 @@ body::before {
     gap: 8px;
 }
 
+.epass-card-title svg {
+    width: 20px;
+    height: 20px;
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+svg.epass-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
 /* ================= BUTTONS ================= */
 .epass-btn,
 .btn-epass {
