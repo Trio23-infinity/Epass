@@ -958,15 +958,15 @@ if ($is_logged_in) {
         </section>
 
         <nav class="epass-tabs" role="tablist" aria-label="Student E-Pass Sections">
-            <button type="button" class="epass-tab active" data-tab-target="panel-mypass" onclick="switchStuTab('mypass', this)">
+            <button type="button" class="epass-tab <?= $active ? 'active' : '' ?>" data-tab-target="mypass" onclick="switchStuTab('mypass', this)">
                 <i data-lucide="calendar-days"></i>
                 <span>My Pass</span>
             </button>
-            <button type="button" class="epass-tab" data-tab-target="panel-apply" onclick="switchStuTab('apply', this)">
+            <button type="button" class="epass-tab <?= !$active ? 'active' : '' ?>" data-tab-target="apply" onclick="switchStuTab('apply', this)">
                 <i data-lucide="square-pen"></i>
                 <span>Apply</span>
             </button>
-            <button type="button" class="epass-tab" data-tab-target="panel-track" onclick="switchStuTab('track', this)">
+            <button type="button" class="epass-tab" data-tab-target="track" onclick="switchStuTab('track', this)">
                 <i data-lucide="layers"></i>
                 <span>Track</span>
             </button>
@@ -1002,7 +1002,7 @@ if ($is_logged_in) {
             <?php } ?>
 
             <?php if(!$active){ ?>
-                <div class="epass-card">
+                <div class="epass-card" id="stuApplyCard">
                     <h2 class="epass-card-title"><i data-lucide="square-pen"></i> Apply for E-Pass</h2>
                     <form method="POST" onsubmit="return validateApplication()">
                         <div class="stu-form-grid">
@@ -1063,8 +1063,16 @@ if ($is_logged_in) {
                         </button>
                     </form>
                 </div>
+
+                <div class="epass-card" id="stuEmptyStateCard" style="display:none; text-align:center; padding:32px 20px;">
+                    <h3 class="epass-card-title" id="stuEmptyTitle" style="justify-content:center;"><i data-lucide="info"></i> No Active E-Pass</h3>
+                    <p id="stuEmptyDesc" style="color:var(--text-secondary); margin:0 0 18px;">You don't have an active E-Pass request right now.</p>
+                    <button type="button" class="epass-btn epass-btn-primary" onclick="switchStuTab('apply')">
+                        <i data-lucide="square-pen"></i> Apply for E-Pass
+                    </button>
+                </div>
             <?php } else { ?>
-                <div class="stu-two-col">
+                <div class="stu-two-col" id="stuActiveGrid">
                     <div class="epass-card" id="stuCurrentCard">
                         <h3 class="epass-card-title"><i data-lucide="file-text"></i> Current Request</h3>
                         <div class="stu-detail-list">
@@ -1115,6 +1123,19 @@ if ($is_logged_in) {
                         </div>
                     </div>
                 </div>
+
+                <div class="epass-card" id="stuAlreadyActiveCard" style="display:none; text-align:center; padding:32px 20px;">
+                    <h3 class="epass-card-title" style="justify-content:center;"><i data-lucide="info"></i> Active Request in Progress</h3>
+                    <p style="color:var(--text-secondary); margin:0 0 18px;">You already have an active E-Pass request. View your current pass or track its approval status.</p>
+                    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                        <button type="button" class="epass-btn epass-btn-primary" onclick="switchStuTab('mypass')">
+                            <i data-lucide="calendar-days"></i> View My Pass
+                        </button>
+                        <button type="button" class="epass-btn epass-btn-secondary" onclick="switchStuTab('track')">
+                            <i data-lucide="layers"></i> Track Status
+                        </button>
+                    </div>
+                </div>
             <?php } ?>
         </div>
     </main>
@@ -1131,13 +1152,66 @@ if ($is_logged_in) {
 </div>
 
 <script>
-function switchStuTab(tab) {
-    const cur = document.getElementById('stuCurrentCard');
-    const tl = document.getElementById('stuTimelineCard');
-    if (tab === 'track' && tl) {
-        tl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } else if (cur) {
-        cur.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function switchStuTab(tab, btn) {
+    const tabsEl = document.querySelector('.epass-tabs');
+    if (tabsEl) {
+        const targetBtn = btn || tabsEl.querySelector('.epass-tab[data-tab-target="' + tab + '"]');
+        if (targetBtn) {
+            tabsEl.querySelectorAll('.epass-tab').forEach((t) => t.classList.remove('active'));
+            targetBtn.classList.add('active');
+            if (typeof window.epassUpdateTabIndicator === 'function') {
+                window.epassUpdateTabIndicator(tabsEl);
+            }
+        }
+    }
+
+    const applyCard = document.getElementById('stuApplyCard');
+    const emptyCard = document.getElementById('stuEmptyStateCard');
+    const emptyTitle = document.getElementById('stuEmptyTitle');
+    const emptyDesc = document.getElementById('stuEmptyDesc');
+
+    const activeGrid = document.getElementById('stuActiveGrid');
+    const curCard = document.getElementById('stuCurrentCard');
+    const tlCard = document.getElementById('stuTimelineCard');
+    const alreadyCard = document.getElementById('stuAlreadyActiveCard');
+
+    if (applyCard && emptyCard) {
+        if (tab === 'apply') {
+            applyCard.style.display = '';
+            emptyCard.style.display = 'none';
+        } else {
+            applyCard.style.display = 'none';
+            emptyCard.style.display = '';
+            if (emptyTitle && emptyDesc) {
+                if (tab === 'track') {
+                    emptyTitle.innerHTML = '<i data-lucide="layers"></i> Nothing to Track';
+                    emptyDesc.textContent = 'Submit an E-Pass request first to track its approval status.';
+                } else {
+                    emptyTitle.innerHTML = '<i data-lucide="calendar-days"></i> No Active E-Pass';
+                    emptyDesc.textContent = 'You do not have an active E-Pass right now.';
+                }
+            }
+        }
+        return;
+    }
+
+    if (activeGrid && curCard && tlCard && alreadyCard) {
+        if (tab === 'apply') {
+            activeGrid.style.display = 'none';
+            alreadyCard.style.display = '';
+        } else if (tab === 'track') {
+            alreadyCard.style.display = 'none';
+            activeGrid.style.display = '';
+            curCard.style.display = 'none';
+            tlCard.style.display = '';
+            activeGrid.style.gridTemplateColumns = '1fr';
+        } else {
+            alreadyCard.style.display = 'none';
+            activeGrid.style.display = '';
+            curCard.style.display = '';
+            tlCard.style.display = '';
+            activeGrid.style.gridTemplateColumns = '';
+        }
     }
 }
 
