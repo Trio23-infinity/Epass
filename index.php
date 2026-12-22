@@ -67,6 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $mapped_dept = $student['stu_dept'];
                 }
                 $_SESSION['student_dept'] = $mapped_dept;
+                session_write_close();
 
                 header("Location: student_epass.php");
                 exit;
@@ -107,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $desig = $fac['f_designation'] ?? '';
+                session_write_close();
                 if ($desig === 'Gate Security' || $desig === 'Gate Staff') {
                     header("Location: gate_verification.php");
                 } elseif (isset($_SESSION['principal_id'])) {

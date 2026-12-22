@@ -1,11 +1,4 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    ini_set('session.gc_maxlifetime', 86400); // 24 hours
-    ini_set('session.cookie_lifetime', 86400);
-    session_set_cookie_params(86400);
-    session_start();
-}
-
 // TiDB Cloud database configuration (epass)
 $host = 'gateway01.ap-northeast-1.prod.aws.tidbcloud.com';
 $port = 4000;
@@ -50,6 +43,80 @@ try {
     $pdo = $conn;
 } catch (PDOException $e) {
     die("Connection failed: " . $e->getMessage());
+}
+
+// TiDB-backed session handler so sessions persist across serverless/Vercel Lambdas
+if (!class_exists('EpassDbSessionHandler')) {
+    class EpassDbSessionHandler implements SessionHandlerInterface {
+        private PDO $pdo;
+        public function __construct(PDO $pdo) {
+            $this->pdo = $pdo;
+        }
+        public function open(string $path, string $name): bool { return true; }
+        public function close(): bool { return true; }
+        public function read(string $id): string|false {
+            try {
+                $stmt = $this->pdo->prepare("SELECT data FROM epass_sessions WHERE id = ? LIMIT 1");
+                $stmt->execute([$id]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                return $row ? (string)$row['data'] : '';
+            } catch (Throwable $e) {
+                return '';
+            }
+        }
+        public function write(string $id, string $data): bool {
+            try {
+                $stmt = $this->pdo->prepare(
+                    "INSERT INTO epass_sessions (id, data, updated_at) VALUES (?, ?, ?)
+                     ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = VALUES(updated_at)"
+                );
+                return $stmt->execute([$id, $data, time()]);
+            } catch (Throwable $e) {
+                return false;
+            }
+        }
+        public function destroy(string $id): bool {
+            try {
+                $stmt = $this->pdo->prepare("DELETE FROM epass_sessions WHERE id = ?");
+                return $stmt->execute([$id]);
+            } catch (Throwable $e) {
+                return false;
+            }
+        }
+        public function gc(int $max_lifetime): int|false {
+            try {
+                $stmt = $this->pdo->prepare("DELETE FROM epass_sessions WHERE updated_at < ?");
+                $stmt->execute([time() - $max_lifetime]);
+                return $stmt->rowCount();
+            } catch (Throwable $e) {
+                return false;
+            }
+        }
+    }
+}
+
+$existingSid = null;
+if (session_status() === PHP_SESSION_ACTIVE) {
+    $existingSid = session_id();
+    session_write_close();
+}
+
+ini_set('session.gc_maxlifetime', 86400); // 24 hours
+ini_set('session.cookie_lifetime', 86400);
+if (!headers_sent()) {
+    session_set_cookie_params([
+        'lifetime' => 86400,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+session_set_save_handler(new EpassDbSessionHandler($conn), true);
+if ($existingSid) {
+    session_id($existingSid);
+}
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
 
 // Session Bridging: Automatically login users who are already logged in via main GracER portal
