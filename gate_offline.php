@@ -167,6 +167,33 @@ $AUTO_DOWNLOAD_TIME = "11:30";
         width: 100%;
     }
     #successModal .icon { font-size: 54px; color: var(--success); margin-bottom: 10px; }
+    .gate-screen-border {
+        display: none;
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 9999;
+    }
+    .gate-screen-border.is-green {
+        display: block;
+        border: 9px solid #16a34a;
+        box-shadow: inset 0 0 44px rgba(22, 163, 74, 0.58);
+        animation: gateGreenPulse 1.2s ease-in-out infinite;
+    }
+    .gate-screen-border.is-red {
+        display: block;
+        border: 9px solid #dc2626;
+        box-shadow: inset 0 0 48px rgba(220, 38, 38, 0.65);
+        animation: gateRedPulse 0.9s ease-in-out infinite;
+    }
+    @keyframes gateGreenPulse {
+        0%, 100% { border-color: #16a34a; box-shadow: inset 0 0 44px rgba(22, 163, 74, 0.58); }
+        50% { border-color: #22c55e; box-shadow: inset 0 0 64px rgba(34, 197, 94, 0.78); }
+    }
+    @keyframes gateRedPulse {
+        0%, 100% { border-color: #dc2626; box-shadow: inset 0 0 48px rgba(220, 38, 38, 0.65); }
+        50% { border-color: #ef4444; box-shadow: inset 0 0 72px rgba(239, 68, 68, 0.85); }
+    }
     @media (max-width: 600px) {
         .student { flex-direction: column; }
         .student img { width: 100%; height: auto; max-height: 220px; }
@@ -175,6 +202,7 @@ $AUTO_DOWNLOAD_TIME = "11:30";
 </style>
 </head>
 <body>
+<div id="gateScreenBorder" class="gate-screen-border"></div>
 <div class="gate-shell">
 <div id="successModal">
     <div class="box">
@@ -535,18 +563,33 @@ function showStudent(p, statusHtml, canVerify) {
     $('studentCard').style.display = 'flex';
 }
 
+let lightTimer = null;
+function setScreenLight(mode, durationMs = 0) {
+    const b = $('gateScreenBorder');
+    if (!b) return;
+    clearTimeout(lightTimer);
+    b.classList.remove('is-green', 'is-red');
+    if (mode === 'green') b.classList.add('is-green');
+    else if (mode === 'red') b.classList.add('is-red');
+    if (durationMs > 0) {
+        lightTimer = setTimeout(() => { b.classList.remove('is-green', 'is-red'); }, durationMs);
+    }
+}
+
 function lookup(reg) {
     reg = reg.trim();
     hideMsg($('scanMsg'));
+    setScreenLight('');
     clearTimeout(autoTimer);
     if (!reg) return;
     if (!snapshot) {
         showMsg($('scanMsg'), 'err', 'No offline data on this system. Download approved e-passes first.');
+        setScreenLight('red');
         playWarningSound(); return;
     }
     const { usable, recent, expired, any } = findPass(reg);
     if (usable) {
-        showStudent(usable, '<span style="color:var(--success);font-weight:bold">✅ Approved by Principal</span>', true);
+        showStudent(usable, '<span style="color:var(--success);font-weight:bold">Approved</span>', true);
         playSuccessSound();
         if ($('autoVerify').checked) {
             let t = 3;
@@ -561,12 +604,14 @@ function lookup(reg) {
     }
     if (recent) {
         showStudent(recent.p, `<span style="color:var(--danger);font-weight:bold;background:#ffebee;padding:5px 10px;border-radius:5px;border:1px solid #ffcdd2">ALREADY VERIFIED</span> <small>at ${fmt(nowStr(recent.usedAt))}</small>`, false);
+        setScreenLight('red');
         playWarningSound(); return;
     }
     $('studentCard').style.display = 'none';
     if (expired) showMsg($('scanMsg'), 'err', `E-pass for ${expired.student_name} (${reg}) has expired (valid till ${fmt(expired.valid_until)}).`);
     else if (any) showMsg($('scanMsg'), 'err', `No active approved e-pass for ${reg}.`);
     else showMsg($('scanMsg'), 'err', `No approved e-pass found for ${reg} in offline data downloaded at ${fmt(snapshot.generated_at)}.`);
+    setScreenLight('red');
     playWarningSound();
 }
 
@@ -578,10 +623,11 @@ async function verifyCurrent() {
     await putVerification(v);
     current = null;
     $('successModal').style.display = 'flex';
+    setScreenLight('green', 7000);
     playSuccessSound();
     renderStatus();
     if (online) syncPending();
-    setTimeout(() => { $('successModal').style.display = 'none'; clearStudent(); }, 3000);
+    setTimeout(() => { $('successModal').style.display = 'none'; clearStudent(); }, 7000);
 }
 
 /* ---------------- Import / export file ---------------- */
