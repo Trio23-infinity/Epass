@@ -587,17 +587,18 @@ function getStatusBadge($status, $specific_date = null) {
                             <th>Dept &amp; Yr</th>
                             <th>Purpose</th>
                             <th>Out Time</th>
-                            <th>Advisor</th>
                             <?php $show_rt_col = ($filter_stu_type !== 'dayscholar'); ?>
                             <?php if ($show_rt_col): ?><th>RT</th><?php endif; ?>
+                            <th>Advisor</th>
                             <th>HOD</th>
                             <th><?php echo $filter_stu_type === 'dayscholar' ? 'Principal' : 'Final Approval'; ?></th>
                             <th>Gate Exit</th>
+                            <?php if ($show_rt_col): ?><th>Arrival Time</th><?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (!$records): ?>
-                            <tr><td colspan="<?php echo $show_rt_col ? 10 : 9; ?>" style="text-align:center;padding:42px;color:var(--text-muted);font-weight:600;">No records found for the selected period.</td></tr>
+                            <tr><td colspan="<?php echo $show_rt_col ? 11 : 9; ?>" style="text-align:center;padding:42px;color:var(--text-muted);font-weight:600;">No records found for the selected period.</td></tr>
                         <?php endif; ?>
                         <?php foreach ($records as $idx => $row): ?>
                         <tr>
@@ -636,34 +637,46 @@ function getStatusBadge($status, $specific_date = null) {
                                     }
                                 ?>
                             </td>
-                            <td data-label="Advisor">
-                                <?php
-                                    $adv_direct = ($row['hod_status'] == 1 && (empty($row['advisor_action_date']) || $row['advisor_action_date'] == '0000-00-00 00:00:00'));
-                                    echo getStatusBadge($row['advisor_status'], $row['advisor_action_date']);
-                                    if ($adv_direct) echo "<br><span style='color:var(--primary);font-size:10px;font-weight:700;'>(Approved by HOD)</span>";
-                                ?>
-                            </td>
                             <?php if ($show_rt_col): ?>
                             <td data-label="RT">
                                 <?php
                                     if ($is_h_row) {
                                         $war_direct = ($row['hod_status'] == 1 && (empty($row['warden_action_date']) || $row['warden_action_date'] == '0000-00-00 00:00:00'));
+                                        $rt_role_lbl = $is_m_row ? 'Boys RT' : 'Girls RT';
                                         echo getStatusBadge($row['warden_status'], $row['warden_action_date']);
-                                        if ($war_direct) echo "<br><span style='color:var(--primary);font-size:10px;font-weight:700;'>(Approved by HOD)</span>";
+                                        if ($war_direct) {
+                                            echo "<br><span style='color:var(--primary);font-size:10px;font-weight:700;'>(Approved by HOD)</span>";
+                                        } else {
+                                            echo "<br><span style='color:var(--text-secondary);font-size:10px;font-weight:600;'>($rt_role_lbl)</span>";
+                                        }
                                     } else {
                                         echo '<span style="color:var(--text-muted);">N/A</span>';
                                     }
                                 ?>
                             </td>
                             <?php endif; ?>
-                            <td data-label="HOD"><?php echo getStatusBadge($row['hod_status'], $row['hod_action_date']); ?></td>
+                            <td data-label="Advisor">
+                                <?php
+                                    $adv_direct = ($row['hod_status'] == 1 && (empty($row['advisor_action_date']) || $row['advisor_action_date'] == '0000-00-00 00:00:00'));
+                                    echo getStatusBadge($row['advisor_status'], $row['advisor_action_date']);
+                                    if ($adv_direct) {
+                                        echo "<br><span style='color:var(--primary);font-size:10px;font-weight:700;'>(Approved by HOD)</span>";
+                                    } else {
+                                        echo "<br><span style='color:var(--text-secondary);font-size:10px;font-weight:600;'>(Class Advisor)</span>";
+                                    }
+                                ?>
+                            </td>
+                            <td data-label="HOD">
+                                <?php
+                                    echo getStatusBadge($row['hod_status'], $row['hod_action_date']);
+                                    echo "<br><span style='color:var(--text-secondary);font-size:10px;font-weight:600;'>(HOD)</span>";
+                                ?>
+                            </td>
                             <td data-label="<?php echo $filter_stu_type === 'dayscholar' ? 'Principal' : 'Final Approval'; ?>">
                                 <?php
                                     $final_role = ($is_h_row && $is_m_row) ? 'Head Warden' : 'Principal';
                                     echo getStatusBadge($row['principal_status'], $row['principal_action_date']);
-                                    if ($filter_stu_type !== 'dayscholar') {
-                                        echo '<br><span style="color:var(--text-secondary);font-size:10px;font-weight:600;">(' . $final_role . ')</span>';
-                                    }
+                                    echo '<br><span style="color:var(--text-secondary);font-size:10px;font-weight:600;">(' . $final_role . ')</span>';
                                     if ($row['cancel_status'] == 1) {
                                         echo '<br><span style="color:var(--text-muted);font-size:10px;font-weight:700;">(CANCELLED)</span>';
                                     }
@@ -699,6 +712,35 @@ function getStatusBadge($status, $specific_date = null) {
                                     }
                                 ?>
                             </td>
+                            <?php if ($show_rt_col): ?>
+                            <td data-label="Arrival Time">
+                                <?php
+                                    if (!$is_h_row) {
+                                        echo '<span style="color:var(--text-muted);">N/A</span>';
+                                    } else {
+                                        $prom_ts = (!empty($row['return_date']) && !empty($row['return_time'])) ? strtotime($row['return_date'] . ' ' . $row['return_time']) : 0;
+                                        $grace_ts = $prom_ts ? ($prom_ts + 3600) : 0;
+                                        if ((int)($row['return_status'] ?? 0) === 1 && !empty($row['return_actual_time'])) {
+                                            $act_ts = strtotime($row['return_actual_time']);
+                                            $is_late_ret = ($grace_ts > 0 && $act_ts > $grace_ts);
+                                            echo '<div style="font-weight:700;color:var(--text-heading);">' . safe_date('d/m', $row['return_actual_time']) . '<br>' . safe_date('h:i A', $row['return_actual_time']) . '</div>';
+                                            echo $is_late_ret
+                                                ? '<span class="epass-badge epass-badge-danger" style="margin-top:3px;">Late</span>'
+                                                : '<span class="epass-badge epass-badge-success" style="margin-top:3px;">On Time</span>';
+                                        } else {
+                                            if ((int)($row['final_verified_status'] ?? 0) > 0 && $grace_ts > 0 && time() > $grace_ts) {
+                                                echo '<span class="epass-badge epass-badge-danger">Overdue (Late)</span>';
+                                            } else {
+                                                echo '<span class="epass-badge epass-badge-warning">Pending</span>';
+                                            }
+                                            if ($prom_ts) {
+                                                echo '<br><small style="color:var(--text-secondary);">Exp: ' . safe_date('d/m', $row['return_date']) . ' ' . safe_date('h:i A', $row['return_time']) . '</small>';
+                                            }
+                                        }
+                                    }
+                                ?>
+                            </td>
+                            <?php endif; ?>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
