@@ -26,69 +26,24 @@ $AUTO_DOWNLOAD_TIME = "11:30";
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Offline Gate Verification — Grace E-Pass</title>
+<link rel="icon" type="image/png" href="assets/images/epass-logo.png">
+<link rel="stylesheet" href="assets/css/epass-theme.css">
 <style>
-    :root {
-        --primary: #801553;
-        --primary-hover: #681042;
-        --primary-light: #FCE7F3;
-        --background: #F5F1F7;
-        --background-soft: #F8F5FA;
-        --surface: #FFFFFF;
-        --surface-hover: #FCF7FB;
-        --text-primary: #321B3B;
-        --text-heading: #3D103E;
-        --text-secondary: #706477;
-        --text-muted: #817587;
-        --border: #E5DDE7;
-        --success: #15803D;
-        --success-bg: #DCFCE7;
-        --warning: #B45309;
-        --warning-bg: #FEF3C7;
-        --danger: #DC2626;
-        --danger-bg: #FEE2E2;
-        --radius-sm: 8px;
-        --radius-md: 12px;
-        --radius-lg: 16px;
-        --shadow-sm: 0 2px 5px rgba(50,27,59,0.04);
-        --shadow-md: 0 6px 20px rgba(50,27,59,0.07);
-    }
-    * { box-sizing: border-box; }
-    body {
-        margin: 0;
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        font-family: 'Manrope', Inter, system-ui, -apple-system, sans-serif;
-        background: var(--background);
-        color: var(--text-primary);
-        line-height: 1.5;
-    }
-    .navbar {
-        background: var(--surface);
-        border-bottom: 1px solid var(--border);
-        box-shadow: var(--shadow-sm);
-    }
-    .navbar-inner {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 12px 20px;
-        display: flex;
-        justify-content: space-between;
+    .gate-shell { min-height: 100vh; display: flex; flex-direction: column; }
+    .gate-main { flex: 1; }
+    .gate-offline-stack { display: grid; gap: 20px; max-width: 1120px; margin: 0 auto; }
+    .pill {
+        display: inline-flex;
         align-items: center;
-        gap: 14px;
-        flex-wrap: wrap;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
     }
-    .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-        color: var(--text-heading);
-    }
-    .brand img { width: 44px; height: auto; object-fit: contain; }
-    .brand-title { font-size: 17px; font-weight: 700; display: block; }
-    .brand-sub { font-size: 12px; color: var(--text-secondary); display: block; }
-    .nav-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill.on { background: var(--success-bg); color: var(--success); }
+    .pill.off { background: var(--danger-bg); color: var(--danger); }
+    .pill.warn { background: var(--warning-bg); color: var(--warning); }
     .btn {
         display: inline-flex;
         align-items: center;
@@ -103,10 +58,7 @@ $AUTO_DOWNLOAD_TIME = "11:30";
         font-weight: 600;
         cursor: pointer;
         text-decoration: none;
-        transition: transform 160ms ease, background 160ms ease;
     }
-    .btn:hover:not(:disabled) { transform: translateY(-1px); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary, button {
         background: linear-gradient(135deg, #801553, #91145F);
         color: #fff;
@@ -122,6 +74,7 @@ $AUTO_DOWNLOAD_TIME = "11:30";
         align-items: center;
         gap: 7px;
     }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.secondary, .btn-secondary {
         background: var(--surface);
         color: var(--primary);
@@ -132,20 +85,12 @@ $AUTO_DOWNLOAD_TIME = "11:30";
         background: var(--surface-hover);
     }
     button.success { background: var(--success); color: #fff; }
-    .container {
-        flex: 1;
-        width: 100%;
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 22px 16px 40px;
-    }
     .card {
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow-sm);
-        padding: 20px;
-        margin-bottom: 18px;
+        padding: 22px;
     }
     .status-grid {
         display: grid;
@@ -222,56 +167,15 @@ $AUTO_DOWNLOAD_TIME = "11:30";
         width: 100%;
     }
     #successModal .icon { font-size: 54px; color: var(--success); margin-bottom: 10px; }
-    footer {
-        background: var(--primary);
-        color: #fff;
-        text-align: center;
-        padding: 14px 20px;
-        font-size: 13px;
-        font-weight: 500;
-    }
-    .footer-inner {
-        max-width: 1120px;
-        margin: 0 auto;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 5px;
-        line-height: 1.5;
-    }
-    .footer-main { font-weight: 600; }
-    .footer-credits {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: 6px;
-        font-size: 12.5px;
-        color: rgba(255, 255, 255, 0.92);
-    }
-    .footer-icon { flex-shrink: 0; opacity: 0.95; }
-    .footer-batch {
-        display: inline-block;
-        background: rgba(255, 255, 255, 0.14);
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        border-radius: 999px;
-        padding: 1px 9px;
-        font-size: 11.5px;
-        font-weight: 600;
-        margin-left: 4px;
-        white-space: nowrap;
-    }
     @media (max-width: 600px) {
         .student { flex-direction: column; }
         .student img { width: 100%; height: auto; max-height: 220px; }
         .actions button { flex: 1; justify-content: center; }
-        footer { padding: 14px 14px; font-size: 12.5px; }
-        .footer-credits { font-size: 12px; gap: 5px; }
-        .footer-batch { margin-left: 0; margin-top: 2px; }
     }
 </style>
 </head>
 <body>
+<div class="gate-shell">
 <div id="successModal">
     <div class="box">
         <div class="icon">✔</div>
@@ -280,24 +184,35 @@ $AUTO_DOWNLOAD_TIME = "11:30";
     </div>
 </div>
 
-<header class="navbar">
-    <div class="navbar-inner">
-        <a href="gate_offline.php" class="brand">
-            <img src="assets/images/epass-logo.png" onerror="this.style.display='none'" alt="Grace E-Pass">
-            <span>
-                <span class="brand-title">Grace E-Pass</span>
-                <span class="brand-sub">Offline Gate Verification</span>
+<header class="epass-navbar">
+    <div class="epass-navbar-inner">
+        <a href="gate_offline.php" class="epass-brand">
+            <img src="assets/images/epass-logo.png" onerror="this.style.display='none'" alt="Grace E-Pass" class="epass-brand-logo">
+            <span class="epass-brand-text">
+                <span class="epass-brand-title">Grace E-Pass</span>
+                <span class="epass-brand-sub">Offline Gate Verification</span>
             </span>
         </a>
-        <div class="nav-links">
-            <span class="pill off">Offline Mode</span>
-            <a href="gate_verification.php" class="btn btn-secondary">Online Mode</a>
-            <a href="gate_report.php?dept=&type=gate" class="btn btn-secondary">Reports</a>
+        <div class="epass-nav-actions">
+            <span class="pill off"><i data-lucide="wifi-off"></i> Offline Mode</span>
+            <a href="gate_verification.php" class="epass-btn epass-btn-secondary epass-btn-sm"><i data-lucide="wifi"></i> Online Mode</a>
+            <a href="gate_report.php?dept=&type=gate" class="epass-btn epass-btn-secondary epass-btn-sm"><i data-lucide="chart-column"></i> Reports</a>
+            <a href="index.php?logout=1" class="epass-btn epass-btn-danger epass-btn-sm epass-btn-logout"><i data-lucide="log-out"></i> Logout</a>
         </div>
     </div>
 </header>
 
-<main class="container">
+<main class="gate-main epass-container">
+    <div class="epass-page-header">
+        <div class="epass-page-title-wrap">
+            <div class="epass-heading-icon"><i data-lucide="wifi-off"></i></div>
+            <div>
+                <h1 class="epass-page-title">Offline Gate Verification</h1>
+                <p class="epass-page-subtitle">Download approved passes and verify students even without internet</p>
+            </div>
+        </div>
+    </div>
+    <div class="gate-offline-stack">
     <div class="card">
         <div class="status-grid">
             <div class="stat"><div class="label">Network</div><div class="value"><span id="netPill" class="pill off">Checking…</span></div></div>
@@ -366,17 +281,20 @@ $AUTO_DOWNLOAD_TIME = "11:30";
             </table>
         </div>
     </div>
+    </div>
 </main>
 
-<footer>
-    <div class="footer-inner">
-        <div class="footer-main">Grace E-Pass &middot; Grace College of Engineering</div>
-        <div class="footer-credits">
-            <svg class="footer-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
-            <span>Developed by <strong>R. Mohanprashad</strong>, <strong>A. Sherwin</strong>, <strong>M. Harishkumar</strong>, <strong>S. Ariharasuthan</strong>, <strong>S. Grasan Mahil Raj</strong> <span class="footer-batch">(2023&ndash;2027 Batch &middot; AI &amp; DS)</span></span>
+<footer class="epass-footer">
+    <div class="epass-footer-inner">
+        <div class="epass-footer-main">Grace E-Pass &middot; Grace College of Engineering</div>
+        <div class="epass-footer-credits">
+            <svg class="epass-footer-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
+            <span>Developed by <strong>R. Mohanprashad</strong>, <strong>A. Sherwin</strong>, <strong>M. Harishkumar</strong>, <strong>S. Ariharasuthan</strong>, <strong>S. Grasan Mahil Raj</strong> <span class="epass-footer-batch">(2023&ndash;2027 Batch &middot; AI &amp; DS)</span></span>
         </div>
     </div>
 </footer>
+</div>
+<script src="assets/js/epass-ui.js"></script>
 
 <script>
 const API = 'gate_offline_api.php';
