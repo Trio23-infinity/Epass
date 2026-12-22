@@ -201,8 +201,8 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
                 $_SESSION['hod_id'] = $fac['f_id'];
             }
             
-            // 3. Warden Check
-            if (!isset($_SESSION['warden_id']) && ($fac['f_designation'] == 'Boys Warden' || $fac['f_designation'] == 'Girls Warden')) {
+            // 3. RT (Hostel) Check: GCOE111 (Boys RT), GCOE214 (Girls RT)
+            if (!isset($_SESSION['warden_id']) && epassGetRtGender((string)$fac['f_id']) !== null) {
                 $_SESSION['warden_id'] = $fac['f_id'];
             }
             
@@ -245,6 +245,13 @@ if (!function_exists('epassUnionSubquery')) {
 
     function epassResolveTable(?string $table): string {
         return $table === 'epass_hostel_requests' ? 'epass_hostel_requests' : 'erp_epass_requests';
+    }
+
+    function epassGetRtGender(string $facultyId): ?string {
+        $fid = strtoupper(trim($facultyId));
+        if ($fid === 'GCOE111') return 'Male';   // Boys RT (Mr. VENITH PRABU P)
+        if ($fid === 'GCOE214') return 'Female'; // Girls RT (Ms. Shilpa Punitha S)
+        return null;
     }
 
     function epassSplitCompositeId($raw): array {

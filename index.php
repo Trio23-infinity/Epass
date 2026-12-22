@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (($fac['f_designation'] ?? '') === 'HOD' || ($fac['f_role'] ?? '') == 1) {
                     $_SESSION['hod_id'] = $fac['f_id'];
                 }
-                if (($fac['f_designation'] ?? '') === 'Boys Warden' || ($fac['f_designation'] ?? '') === 'Girls Warden') {
+                if (epassGetRtGender((string)($fac['f_id'] ?? '')) !== null) {
                     $_SESSION['warden_id'] = $fac['f_id'];
                 }
 
@@ -423,7 +423,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <?php endif; ?>
                             <?php if (isset($_SESSION['warden_id'])): ?>
                                 <a href="warden_epass.php" class="epass-btn epass-btn-secondary epass-btn-sm">
-                                    <i data-lucide="building-2"></i> Warden
+                                    <i data-lucide="building-2"></i> RT
                                 </a>
                             <?php endif; ?>
                             <?php if (isset($_SESSION['principal_id'])): ?>

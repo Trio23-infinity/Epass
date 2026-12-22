@@ -21,13 +21,9 @@ if (isset($_GET['ajax_action'])) {
     if ($_GET['ajax_action'] === 'check_updates' && isset($_SESSION['warden_id'])) {
         try {
             $warden_id = $_SESSION['warden_id'];
-            $stmt = $conn->prepare("SELECT f_designation FROM erp_faculty WHERE f_id = ?");
-            $stmt->execute([$warden_id]);
-            $warden = $stmt->fetch(PDO::FETCH_ASSOC);
+            $gender = epassGetRtGender((string)$warden_id);
 
-            if ($warden) {
-                $gender = ($warden['f_designation'] == "Boys Warden") ? "Male" : "Female";
-                
+            if ($gender !== null) {
                 $f_dept = $_GET['dept'] ?? "";
                 $f_year = $_GET['year'] ?? "";
                 
@@ -64,7 +60,8 @@ if (isset($_GET['ajax_action'])) {
                                 <span class="epass-avatar"><?php echo htmlspecialchars($initials); ?></span>
                                 <div>
                                     <div style="font-weight:700;color:var(--text-heading);"><?php echo htmlspecialchars($row['student_name']); ?></div>
-                                    <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($row['reg_no']); ?></div>
+                                    <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($row['reg_no']); ?><?php if (!empty($row['room_no'])): ?> &middot; Room: <?php echo htmlspecialchars($row['room_no']); ?><?php endif; ?></div>
+                                    <?php if (!empty($row['address'])): ?><div style="font-size:11.5px;color:var(--text-muted);"><?php echo htmlspecialchars($row['address']); ?></div><?php endif; ?>
                                 </div>
                             </div>
                         </td>
@@ -144,6 +141,12 @@ if (!isset($_SESSION['warden_id'])) {
 /* ================= DASHBOARD ================= */
 
 $warden_id = $_SESSION['warden_id'];
+$gender = epassGetRtGender((string)$warden_id);
+if ($gender === null) {
+    unset($_SESSION['warden_id']);
+    header("Location: index.php");
+    exit;
+}
 
 $stmt = $conn->prepare("SELECT * FROM erp_faculty WHERE f_id=?");
 $stmt->execute([$warden_id]);
@@ -151,12 +154,11 @@ $warden = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$warden) {
     session_destroy();
-    die("Invalid Warden");
+    die("Invalid RT");
 }
 
 $warden_name = $warden['f_fname'] . " " . $warden['f_lname'];
-$warden_role = $warden['f_designation'];
-$gender = ($warden_role == "Boys Warden") ? "Male" : "Female";
+$warden_role = ($gender === "Male") ? "Boys RT" : "Girls RT";
 
 /* ================= ACTION ================= */
 
@@ -172,7 +174,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     /* Reject */
     if (isset($_POST['reject_id'])) {
-        $conn->prepare("UPDATE epass_hostel_requests SET warden_status=-1, rejected_reason=?, rejected_by='Warden', warden_action_date=? WHERE id=?")
+        $conn->prepare("UPDATE epass_hostel_requests SET warden_status=-1, rejected_reason=?, rejected_by='RT', warden_action_date=? WHERE id=?")
             ->execute([$_POST['reject_reason'], $current_time, $_POST['reject_id']]);
     }
 
@@ -244,7 +246,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Warden Dashboard — Grace E-Pass</title>
+    <title>RT Dashboard — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <style>
@@ -418,7 +420,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
             <div class="epass-page-title-wrap">
                 <div class="epass-heading-icon"><i data-lucide="building-2"></i></div>
                 <div>
-                    <h1 class="epass-page-title">Warden Dashboard</h1>
+                    <h1 class="epass-page-title">RT Dashboard</h1>
                     <p class="epass-page-subtitle"><?php echo htmlspecialchars($warden_name); ?> &middot; <?php echo htmlspecialchars($warden_role); ?> Hostel Outpass Requests</p>
                 </div>
             </div>
