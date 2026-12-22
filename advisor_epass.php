@@ -53,7 +53,7 @@ if (isset($_GET['ajax_action'])) {
                                 }
                             ?>
                         </td>
-                        <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." Â· ".date('h:i A', strtotime($row['out_time'])); ?></td>
+                        <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." · ".date('h:i A', strtotime($row['out_time'])); ?></td>
                         <td data-label="Parent Contacts">
                             <div class="adv-contacts">
                                 <?php if(!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated'){ ?>
@@ -289,7 +289,7 @@ if($row['advisor_status']==-1) $rejected[]=$row;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Advisor Dashboard â€” Grace E-Pass</title>
+    <title>Advisor Dashboard — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <style>
@@ -499,7 +499,7 @@ if($row['advisor_status']==-1) $rejected[]=$row;
                                     }
                                 ?>
                             </td>
-                            <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." Â· ".date('h:i A', strtotime($row['out_time'])); ?></td>
+                            <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." · ".date('h:i A', strtotime($row['out_time'])); ?></td>
                             <td data-label="Parent Contacts">
                                 <div class="adv-contacts">
                                     <?php if(!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated'){ ?>

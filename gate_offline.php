@@ -25,7 +25,7 @@ $AUTO_DOWNLOAD_TIME = "11:30";
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Offline Gate Verification â€” Grace E-Pass</title>
+<title>Offline Gate Verification — Grace E-Pass</title>
 <style>
     :root {
         --primary: #801553;
@@ -240,7 +240,7 @@ $AUTO_DOWNLOAD_TIME = "11:30";
 <body>
 <div id="successModal">
     <div class="box">
-        <div class="icon">âœ”</div>
+        <div class="icon">✔</div>
         <h1 style="margin:0 0 8px;font-size:21px;color:var(--text-heading);">STUDENT VERIFIED (OFFLINE)</h1>
         <p style="color:var(--text-secondary);margin:0;font-size:14px;">Outgoing time saved on this system. It will sync to the server automatically.</p>
     </div>
@@ -266,11 +266,11 @@ $AUTO_DOWNLOAD_TIME = "11:30";
 <main class="container">
     <div class="card">
         <div class="status-grid">
-            <div class="stat"><div class="label">Network</div><div class="value"><span id="netPill" class="pill off">Checkingâ€¦</span></div></div>
+            <div class="stat"><div class="label">Network</div><div class="value"><span id="netPill" class="pill off">Checking…</span></div></div>
             <div class="stat"><div class="label">Offline data downloaded</div><div class="value" id="snapTime">Not downloaded</div></div>
             <div class="stat"><div class="label">Approved passes stored</div><div class="value" id="snapCount">0</div></div>
             <div class="stat"><div class="label">Verified offline (pending sync)</div><div class="value" id="pendingCount">0</div></div>
-            <div class="stat"><div class="label">Next auto download</div><div class="value" id="nextAuto">â€”</div></div>
+            <div class="stat"><div class="label">Next auto download</div><div class="value" id="nextAuto">—</div></div>
         </div>
         <div class="actions">
             <button id="btnDownload">
@@ -393,7 +393,7 @@ function todayStr(d = new Date()) { return nowStr(d).slice(0, 10); }
 function parseDT(s) { return s ? new Date(s.replace(' ', 'T')) : null; }
 function fmt(s) {
     const d = parseDT(s);
-    if (!d || isNaN(d)) return 'â€”';
+    if (!d || isNaN(d)) return '—';
     return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
 }
 function showMsg(el, type, text) { el.className = 'msg ' + type; el.textContent = text; }
@@ -444,10 +444,10 @@ async function renderStatus() {
     }
     for (const v of rows.slice(0, 200)) {
         const tr = document.createElement('tr');
-        let sync = v.synced ? 'âœ… Synced' : 'â³ Pending';
-        if (v.sync_result === 'cancelled') sync = 'âš ï¸ Pass was cancelled on server';
-        else if (v.sync_result === 'already_verified') sync = 'âœ… Already verified online';
-        else if (v.sync_result && !['synced', 'already_verified'].includes(v.sync_result)) sync = 'âš ï¸ ' + v.sync_result;
+        let sync = v.synced ? 'Synced' : 'Pending';
+        if (v.sync_result === 'cancelled') sync = 'Pass was cancelled on server';
+        else if (v.sync_result === 'already_verified') sync = '✅ Already verified online';
+        else if (v.sync_result && !['synced', 'already_verified'].includes(v.sync_result)) sync = '' + v.sync_result;
         [fmt(v.verified_at), v.reg_no, v.name, sync].forEach(t => {
             const td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
         });
@@ -475,10 +475,10 @@ function saveJsonFile(snap) {
 
 async function downloadSnapshot(auto = false) {
     $('btnDownload').disabled = true;
-    showMsg($('dataMsg'), 'warn', 'Downloading approved e-passesâ€¦');
+    showMsg($('dataMsg'), 'warn', 'Downloading approved e-passes…');
     try {
         const r = await fetch(API + '?action=export', { cache: 'no-store', credentials: 'same-origin' });
-        if (r.status === 401) throw new Error('Session expired â€” please log in again, then download.');
+        if (r.status === 401) throw new Error('Session expired — please log in again, then download.');
         if (!r.ok) throw new Error('Server error ' + r.status);
         const snap = await r.json();
         if (snap.type !== 'grace_epass_offline_snapshot') throw new Error('Unexpected response from server.');
@@ -517,7 +517,7 @@ async function syncPending() {
             await putVerification(v);
         }
         const problems = (data.results || []).filter(x => !['synced', 'already_verified'].includes(x.result));
-        if (problems.length) showMsg($('dataMsg'), 'warn', `${problems.length} offline verification(s) could not be applied on the server â€” see the list below.`);
+        if (problems.length) showMsg($('dataMsg'), 'warn', `${problems.length} offline verification(s) could not be applied on the server — see the list below.`);
     } catch (e) {
         // stay pending; retried on next cycle
     } finally {
@@ -567,7 +567,7 @@ function showStudent(p, statusHtml, canVerify) {
     $('stuName').textContent = p.student_name || '';
     $('stuReg').textContent = p.reg_no;
     $('stuDept').textContent = [p.department, p.year ? 'Year ' + p.year : ''].filter(Boolean).join(' / ');
-    $('stuHostel').textContent = p.hostel || 'â€”';
+    $('stuHostel').textContent = p.hostel || '—';
     $('stuPurpose').textContent = p.purpose || '';
     $('stuOut').textContent = fmt(p.out_date + ' ' + p.out_time);
     $('stuValid').textContent = fmt(p.valid_until);
@@ -588,21 +588,21 @@ function lookup(reg) {
     }
     const { usable, recent, expired, any } = findPass(reg);
     if (usable) {
-        showStudent(usable, '<span style="color:var(--success);font-weight:bold">âœ… Approved by Principal</span>', true);
+        showStudent(usable, '<span style="color:var(--success);font-weight:bold">✅ Approved by Principal</span>', true);
         playSuccessSound();
         if ($('autoVerify').checked) {
             let t = 3;
-            showMsg($('autoBox'), 'ok', `â±ï¸ Auto verification in ${t} secondsâ€¦`);
+            showMsg($('autoBox'), 'ok', `Auto verification in ${t} seconds...`);
             autoTimer = setInterval(() => {
                 t--;
                 if (t <= 0) { clearInterval(autoTimer); verifyCurrent(); }
-                else showMsg($('autoBox'), 'ok', `â±ï¸ Auto verification in ${t} secondsâ€¦`);
+                else showMsg($('autoBox'), 'ok', `Auto verification in ${t} seconds...`);
             }, 1000);
         }
         return;
     }
     if (recent) {
-        showStudent(recent.p, `<span style="color:var(--danger);font-weight:bold;background:#ffebee;padding:5px 10px;border-radius:5px;border:1px solid #ffcdd2">âš ï¸ ALREADY VERIFIED</span> <small>at ${fmt(nowStr(recent.usedAt))}</small>`, false);
+        showStudent(recent.p, `<span style="color:var(--danger);font-weight:bold;background:#ffebee;padding:5px 10px;border-radius:5px;border:1px solid #ffcdd2">ALREADY VERIFIED</span> <small>at ${fmt(nowStr(recent.usedAt))}</small>`, false);
         playWarningSound(); return;
     }
     $('studentCard').style.display = 'none';
@@ -628,7 +628,7 @@ async function verifyCurrent() {
 
 /* ---------------- Import / export file ---------------- */
 $('btnSaveFile').onclick = () => {
-    if (!snapshot) { showMsg($('dataMsg'), 'err', 'Nothing to save yet â€” download first.'); return; }
+    if (!snapshot) { showMsg($('dataMsg'), 'err', 'Nothing to save yet — download first.'); return; }
     saveJsonFile(snapshot);
 };
 $('btnImport').onclick = () => $('importFile').click();

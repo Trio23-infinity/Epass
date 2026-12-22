@@ -151,7 +151,7 @@ if (isset($_GET['ajax_action'])) {
                             }
                             ?>
                         </td>
-                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " Â· " . safe_date('h:i A', $r['out_time']); ?></td>
+                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
                         <td data-label="Action">
                             <div class="hod-actions">
                                 <button type="button" onclick="openApproveVerified(<?php echo $r['id']; ?>)" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>
@@ -349,7 +349,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HOD Dashboard â€” Grace E-Pass</title>
+    <title>HOD Dashboard — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <style>
@@ -701,7 +701,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                             }
                                             ?>
                                         </td>
-                                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " Â· " . safe_date('h:i A', $r['out_time']); ?></td>
+                                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
                                         <td data-label="Action">
                                             <div class="hod-actions">
                                                 <button type="button" onclick="openApproveVerified(<?php echo $r['id']; ?>)" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>

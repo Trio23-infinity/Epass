@@ -79,7 +79,7 @@ if (isset($_GET['ajax_action'])) {
                             }
                             ?>
                         </td>
-                        <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date']) . " Â· " . safe_date('h:i A', $row['out_time']); ?></td>
+                        <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date']) . " · " . safe_date('h:i A', $row['out_time']); ?></td>
                         <td data-label="Parent Contact">
                             <div class="warden-contacts">
                                 <?php if (!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated') { ?>
@@ -244,7 +244,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Warden Dashboard â€” Grace E-Pass</title>
+    <title>Warden Dashboard — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <style>
@@ -524,7 +524,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                 }
                                 ?>
                             </td>
-                            <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date']) . " Â· " . safe_date('h:i A', $row['out_time']); ?></td>
+                            <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date']) . " · " . safe_date('h:i A', $row['out_time']); ?></td>
                             <td data-label="Parent Contact">
                                 <div class="warden-contacts">
                                     <?php if (!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated') { ?>
@@ -705,7 +705,7 @@ function checkUpdates() {
         .then(response => response.json())
         .then(data => {
             if (data.error) return;
-            if (pollLabel) pollLabel.innerText = "Live Â· " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            if (pollLabel) pollLabel.innerText = "Live · " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             if (pollDot) pollDot.style.background = "var(--success)";
 
             if (data.max_id !== currentMaxId || data.count !== currentCount) {

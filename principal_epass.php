@@ -64,7 +64,7 @@ if (isset($_GET['ajax_action'])) {
                             </div>
                         </div>
                     </td>
-                    <td data-label="Dept / Year"><?php echo htmlspecialchars($r['department'] . " Â· Year " . $r['current_year']); ?></td>
+                    <td data-label="Dept / Year"><?php echo htmlspecialchars($r['department'] . " · Year " . $r['current_year']); ?></td>
                     <td data-label="Purpose">
                         <?php
                         if (strpos($r['purpose'], '[EMERGENCY]') !== false) {
@@ -74,7 +74,7 @@ if (isset($_GET['ajax_action'])) {
                         }
                         ?>
                     </td>
-                    <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " Â· " . safe_date('h:i A', $r['out_time']); ?></td>
+                    <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
                     <td data-label="Approvals">
                         <div class="pri-stages">
                             <?php if ($is_h): ?>
@@ -261,7 +261,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Principal Dashboard â€” Grace E-Pass</title>
+    <title>Principal Dashboard — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <style>
@@ -517,7 +517,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                         </div>
                                     </div>
                                 </td>
-                                <td data-label="Dept / Year"><?php echo htmlspecialchars($r['department'] . " Â· Year " . $r['current_year']); ?></td>
+                                <td data-label="Dept / Year"><?php echo htmlspecialchars($r['department'] . " · Year " . $r['current_year']); ?></td>
                                 <td data-label="Purpose">
                                     <?php
                                     if (strpos($r['purpose'], '[EMERGENCY]') !== false) {
@@ -527,7 +527,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                     }
                                     ?>
                                 </td>
-                                <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " Â· " . safe_date('h:i A', $r['out_time']); ?></td>
+                                <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
                                 <td data-label="Approvals">
                                     <div class="pri-stages">
                                         <?php if ($is_h): ?>

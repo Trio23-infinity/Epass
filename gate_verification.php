@@ -28,7 +28,7 @@ if (!function_exists('safe_date')) {
 }
 date_default_timezone_set('Asia/Kolkata');
 
-// â”€â”€ Environment Detection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Environment Detection ────────────────────────────────────────────────────
 // $is_local = true  â†’ XAMPP / local dev  â†’ Python + camera + translation all work
 // $is_local = false â†’ InfinityFree / hosting â†’ QR mode + manual tick only
 $_host    = strtolower($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '');
@@ -67,7 +67,7 @@ $daemon_running = true; // By default assume it's running or will be started by 
 
 /*
 if (isset($_GET['action']) && $_GET['action'] == 'start_python') {
-    // Only supported on local XAMPP â€“ shared hosting blocks popen/fsockopen
+    // Only supported on local XAMPP – shared hosting blocks popen/fsockopen
     if (!$is_local || !function_exists('popen') || !function_exists('pclose')) {
         echo json_encode(["status" => "unsupported"]);
         exit;
@@ -92,7 +92,7 @@ if (isset($_POST['run_python_face'])) {
     $reg_no = $_POST['reg_no'];
     $req_id = $_POST['req_id'];
 
-    // Online hosting does not have the Python daemon â€“ return failure gracefully
+    // Online hosting does not have the Python daemon – return failure gracefully
     if (!$is_local) {
         echo json_encode(["status" => "failed", "output" => "Camera verification not available online. Use QR Mode or Manual Tick."]);
         exit;
@@ -168,7 +168,7 @@ if (isset($_GET['reg_no'])) {
 function translateToTamil($name) {
     if (empty($name)) return "";
 
-    // Direct REST API call â€“ 3-second timeout so it never hangs on hosting
+    // Direct REST API call – 3-second timeout so it never hangs on hosting
     $url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ta&dt=t&q=" . urlencode($name);
 
     $context = stream_context_create([
@@ -191,7 +191,7 @@ function translateToTamil($name) {
             }
         }
     } catch (Exception $e) {
-        // Silently fail â€“ translation is cosmetic, not critical
+        // Silently fail – translation is cosmetic, not critical
     }
     return $name;
 }
@@ -280,7 +280,7 @@ function getStudentPhoto($reg_no) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gate Verification â€” Grace E-Pass</title>
+    <title>Gate Verification — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <style>

@@ -120,7 +120,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // Session Bridging: Automatically login users who are already logged in via main GracER portal
-if (isset($_SESSION['user_id'])) {
+if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset($_SESSION['faculty_id'])) {
     $userId = $_SESSION['user_id'];
     
     // Check if Student

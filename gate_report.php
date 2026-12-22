@@ -15,7 +15,7 @@ if (!function_exists('safe_date')) {
 }
 date_default_timezone_set('Asia/Kolkata');
 
-// â”€â”€ Detect logged-in role & set defaults â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Detect logged-in role & set defaults ─────────────────────────────────────
 $role_dept       = '';   // Default department for HOD/Advisor (empty = all dept)
 $role_label      = '';   // Display label for the badge
 $is_dept_locked  = false; // HOD/Advisor â†’ true; Principal/Warden/Gate â†’ false
@@ -66,7 +66,7 @@ else {
     $role_label = 'Gate Staff';
 }
 
-// â”€â”€ Filter: dept defaults to role_dept ONLY for HOD/Advisor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Filter: dept defaults to role_dept ONLY for HOD/Advisor ──────────────────
 // Principal/Warden start with all departments (role_dept=''), but can still
 // change via URL param.
 if (!isset($_GET['dept']) && $is_dept_locked && $role_dept !== '') {
@@ -92,10 +92,10 @@ $report_title    = strtoupper(str_replace('_', ' ', $report_type)) . " REPORT";
 $filter_year     = $_GET['year'] ?? '';
 $filter_status   = $_GET['status'] ?? 'approved'; // default to approved only
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
- * AJAX POLLING ENDPOINT â€” returns JSON summary for live update
+/* ──────────────────────────────────────────────────────────
+ * AJAX POLLING ENDPOINT — returns JSON summary for live update
  * Called every 3 s by JS to check if new records arrived
- * â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+ * ────────────────────────────────────────────────────────── */
 if (isset($_GET['ajax_poll'])) {
     header('Content-Type: application/json');
     $f_s  = $from_date . ' 00:00:00';
@@ -134,7 +134,7 @@ if (isset($_GET['ajax_poll'])) {
     exit;
 }
 
-// â”€â”€ Build main query (FIFO â€” oldest applied first) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Build main query (FIFO — oldest applied first) ────────────────────────────
 $f_start = $from_date . ' 00:00:00';
 $t_end   = $to_date   . ' 23:59:59';
 
@@ -199,14 +199,14 @@ $dept_options = [
 
 function getStatusBadge($status, $specific_date = null) {
     if ($status == 1) {
-        $text = "âœ“ Approved";
+        $text = "✓ Approved";
         if ($specific_date && $specific_date !== '0000-00-00 00:00:00') {
             $text .= "<br><span style='font-size: 10px; font-weight: normal; color: #666;'>" . safe_date('d/m H:i', $specific_date) . "</span>";
         }
         return '<span style="color: #2e7d32; font-weight: bold;">' . $text . '</span>';
     }
     if ($status == -1 || $status == 2) {
-        $text = "âœ— Rejected";
+        $text = "✗ Rejected";
         if ($specific_date && $specific_date !== '0000-00-00 00:00:00') {
             $text .= "<br><span style='font-size: 10px; font-weight: normal; color: #666;'>" . safe_date('d/m H:i', $specific_date) . "</span>";
         }
@@ -220,7 +220,7 @@ function getStatusBadge($status, $specific_date = null) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo htmlspecialchars($report_title); ?> â€” Grace E-Pass</title>
+    <title><?php echo htmlspecialchars($report_title); ?> — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -452,7 +452,7 @@ function getStatusBadge($status, $specific_date = null) {
             <div class="rep-chip"><span class="rep-chip-count" style="color:var(--warning)" id="cnt-pending"><?php echo count($pending); ?></span> Approved / Not Exited</div>
             <div id="poll-badge" style="margin-left:auto;font-size:12px;font-weight:600;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
                 <span id="poll-dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--success);"></span>
-                <span id="poll-label">Live Â· checkingâ€¦</span>
+                <span id="poll-label">Live · checking…</span>
             </div>
         </div>
 
@@ -654,10 +654,10 @@ function getStatusBadge($status, $specific_date = null) {
             .then(r => r.json())
             .then(data => {
                 pollFail = 0;
-                updateDot('var(--success)', 'Live Â· updated ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', second:'2-digit'}));
+                updateDot('var(--success)', 'Live · updated ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', second:'2-digit'}));
                 if (data.status_hash && data.status_hash !== knownHash) { location.reload(); return; }
                 if (data.max_id && parseInt(data.max_id) > knownMaxId) { location.reload(); return; }
-                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v ?? 'â€”'; };
+                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v ?? '—'; };
                 setTxt('cnt-total',    data.total);
                 setTxt('cnt-verified', data.verified);
                 setTxt('cnt-pending',  data.pending);
@@ -665,7 +665,7 @@ function getStatusBadge($status, $specific_date = null) {
             .catch(() => {
                 pollFail++;
                 if (pollFail >= 3) updateDot('var(--danger)', 'Offline');
-                else               updateDot('var(--warning)', 'Retryingâ€¦');
+                else               updateDot('var(--warning)', 'Retrying…');
             });
     }
     setInterval(doPoll, POLL_MS);
