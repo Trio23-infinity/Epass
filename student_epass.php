@@ -110,6 +110,37 @@ function getEpassApproverNames(PDO $conn, array $request): array {
 }
 
 function renderTimelineItems(array $request, bool $is_hostel, array $approvers, string $submittedLabel = 'Done'): void {
+    $stages = [];
+    if ($is_hostel) {
+        $stages[] = [
+            'label' => 'Warden',
+            'faculty' => $approvers['warden'] ?? '',
+            'done' => ($request['warden_status'] == 1),
+            'rej' => ($request['warden_status'] == -1),
+            'pend' => ($request['warden_status'] == 0),
+        ];
+    }
+    $stages[] = [
+        'label' => 'Advisor',
+        'faculty' => $approvers['advisor'] ?? '',
+        'done' => ($request['advisor_status'] == 1),
+        'rej' => ($request['advisor_status'] == -1),
+        'pend' => ($request['advisor_status'] == 0 && (!$is_hostel || $request['warden_status'] == 1)),
+    ];
+    $stages[] = [
+        'label' => 'HOD',
+        'faculty' => $approvers['hod'] ?? '',
+        'done' => ($request['hod_status'] == 1),
+        'rej' => ($request['hod_status'] == -1),
+        'pend' => ($request['hod_status'] == 0 && $request['advisor_status'] == 1),
+    ];
+    $stages[] = [
+        'label' => 'Principal',
+        'faculty' => $approvers['principal'] ?? '',
+        'done' => ($request['principal_status'] == 1),
+        'rej' => ($request['principal_status'] == -1),
+        'pend' => ($request['principal_status'] == 0 && $request['hod_status'] == 1),
+    ];
     ?>
     <div class="stu-tl-item is-done">
         <div class="stu-tl-dot"><i data-lucide="check"></i></div>
@@ -117,98 +148,37 @@ function renderTimelineItems(array $request, bool $is_hostel, array $approvers, 
             <div class="stu-tl-info">
                 <span class="stu-tl-name">Submitted</span>
                 <?php if (!empty($request['student_name'])): ?>
-                    <span class="stu-tl-faculty"><i data-lucide="user"></i> <?= htmlspecialchars($request['student_name']) ?></span>
+                    <span class="stu-tl-faculty"><i data-lucide="user"></i> Submitted by <?= htmlspecialchars($request['student_name']) ?></span>
                 <?php endif; ?>
             </div>
             <span class="epass-badge epass-badge-success"><i data-lucide="circle-check"></i> <?= htmlspecialchars($submittedLabel) ?></span>
         </div>
     </div>
 
-    <?php if ($is_hostel) {
-        $w_status = $request['warden_status'];
-        $w_done = ($w_status == 1);
-        $w_rej = ($w_status == -1);
-        $w_pend = ($w_status == 0);
+    <?php foreach ($stages as $st):
+        $done = $st['done'];
+        $rej = $st['rej'];
+        $pend = $st['pend'];
+        $itemClass = $done ? 'is-done' : ($rej ? 'is-rej' : ($pend ? 'is-pend' : 'is-wait'));
+        $dotIcon = $done ? 'check' : ($rej ? 'x' : ($pend ? 'clock-3' : 'circle'));
+        $badgeClass = $done ? 'epass-badge-success' : ($rej ? 'epass-badge-danger' : ($pend ? 'epass-badge-warning' : 'epass-badge-waiting'));
+        $badgeText = $done ? 'Approved' : ($rej ? 'Rejected' : ($pend ? 'Pending' : 'Waiting'));
+        $facPrefix = $done ? 'Approved by' : ($rej ? 'Rejected by' : 'Waiting for');
+        $facIcon = $done ? 'user-check' : ($rej ? 'user-x' : 'clock-3');
     ?>
-    <div class="stu-tl-item <?= $w_done ? 'is-done' : ($w_rej ? 'is-rej' : ($w_pend ? 'is-pend' : 'is-wait')) ?>">
-        <div class="stu-tl-dot"><i data-lucide="<?= $w_done ? 'check' : ($w_rej ? 'x' : ($w_pend ? 'clock-3' : 'circle')) ?>"></i></div>
+    <div class="stu-tl-item <?= $itemClass ?>">
+        <div class="stu-tl-dot"><i data-lucide="<?= $dotIcon ?>"></i></div>
         <div class="stu-tl-body">
             <div class="stu-tl-info">
-                <span class="stu-tl-name">Warden</span>
-                <?php if (!empty($approvers['warden'])): ?>
-                    <span class="stu-tl-faculty"><i data-lucide="user-check"></i> <?= htmlspecialchars($approvers['warden']) ?></span>
+                <span class="stu-tl-name"><?= htmlspecialchars($st['label']) ?></span>
+                <?php if (!empty($st['faculty'])): ?>
+                    <span class="stu-tl-faculty"><i data-lucide="<?= $facIcon ?>"></i> <?= $facPrefix ?> <?= htmlspecialchars($st['faculty']) ?></span>
                 <?php endif; ?>
             </div>
-            <span class="epass-badge <?= $w_done ? 'epass-badge-success' : ($w_rej ? 'epass-badge-danger' : ($w_pend ? 'epass-badge-warning' : 'epass-badge-waiting')) ?>">
-                <?= $w_done ? 'Approved' : ($w_rej ? 'Rejected' : ($w_pend ? 'Pending' : 'Waiting')) ?>
-            </span>
+            <span class="epass-badge <?= $badgeClass ?>"><?= $badgeText ?></span>
         </div>
     </div>
-    <?php } ?>
-
-    <?php
-        $a_status = $request['advisor_status'];
-        $a_done = ($a_status == 1);
-        $a_rej = ($a_status == -1);
-        $a_pend = ($a_status == 0 && (!$is_hostel || $request['warden_status'] == 1));
-    ?>
-    <div class="stu-tl-item <?= $a_done ? 'is-done' : ($a_rej ? 'is-rej' : ($a_pend ? 'is-pend' : 'is-wait')) ?>">
-        <div class="stu-tl-dot"><i data-lucide="<?= $a_done ? 'check' : ($a_rej ? 'x' : ($a_pend ? 'clock-3' : 'circle')) ?>"></i></div>
-        <div class="stu-tl-body">
-            <div class="stu-tl-info">
-                <span class="stu-tl-name">Advisor</span>
-                <?php if (!empty($approvers['advisor'])): ?>
-                    <span class="stu-tl-faculty"><i data-lucide="user-check"></i> <?= htmlspecialchars($approvers['advisor']) ?></span>
-                <?php endif; ?>
-            </div>
-            <span class="epass-badge <?= $a_done ? 'epass-badge-success' : ($a_rej ? 'epass-badge-danger' : ($a_pend ? 'epass-badge-warning' : 'epass-badge-waiting')) ?>">
-                <?= $a_done ? 'Approved' : ($a_rej ? 'Rejected' : ($a_pend ? 'Pending' : 'Waiting')) ?>
-            </span>
-        </div>
-    </div>
-
-    <?php
-        $h_status = $request['hod_status'];
-        $h_done = ($h_status == 1);
-        $h_rej = ($h_status == -1);
-        $h_pend = ($h_status == 0 && $request['advisor_status'] == 1);
-    ?>
-    <div class="stu-tl-item <?= $h_done ? 'is-done' : ($h_rej ? 'is-rej' : ($h_pend ? 'is-pend' : 'is-wait')) ?>">
-        <div class="stu-tl-dot"><i data-lucide="<?= $h_done ? 'check' : ($h_rej ? 'x' : ($h_pend ? 'clock-3' : 'circle')) ?>"></i></div>
-        <div class="stu-tl-body">
-            <div class="stu-tl-info">
-                <span class="stu-tl-name">HOD</span>
-                <?php if (!empty($approvers['hod'])): ?>
-                    <span class="stu-tl-faculty"><i data-lucide="user-check"></i> <?= htmlspecialchars($approvers['hod']) ?></span>
-                <?php endif; ?>
-            </div>
-            <span class="epass-badge <?= $h_done ? 'epass-badge-success' : ($h_rej ? 'epass-badge-danger' : ($h_pend ? 'epass-badge-warning' : 'epass-badge-waiting')) ?>">
-                <?= $h_done ? 'Approved' : ($h_rej ? 'Rejected' : ($h_pend ? 'Pending' : 'Waiting')) ?>
-            </span>
-        </div>
-    </div>
-
-    <?php
-        $p_status = $request['principal_status'];
-        $p_done = ($p_status == 1);
-        $p_rej = ($p_status == -1);
-        $p_pend = ($p_status == 0 && $request['hod_status'] == 1);
-    ?>
-    <div class="stu-tl-item <?= $p_done ? 'is-done' : ($p_rej ? 'is-rej' : ($p_pend ? 'is-pend' : 'is-wait')) ?>">
-        <div class="stu-tl-dot"><i data-lucide="<?= $p_done ? 'check' : ($p_rej ? 'x' : ($p_pend ? 'clock-3' : 'circle')) ?>"></i></div>
-        <div class="stu-tl-body">
-            <div class="stu-tl-info">
-                <span class="stu-tl-name">Principal</span>
-                <?php if (!empty($approvers['principal'])): ?>
-                    <span class="stu-tl-faculty"><i data-lucide="user-check"></i> <?= htmlspecialchars($approvers['principal']) ?></span>
-                <?php endif; ?>
-            </div>
-            <span class="epass-badge <?= $p_done ? 'epass-badge-success' : ($p_rej ? 'epass-badge-danger' : ($p_pend ? 'epass-badge-warning' : 'epass-badge-waiting')) ?>">
-                <?= $p_done ? 'Approved' : ($p_rej ? 'Rejected' : ($p_pend ? 'Pending' : 'Waiting')) ?>
-            </span>
-        </div>
-    </div>
-    <?php
+    <?php endforeach;
 }
 
 /* ================= AJAX HANDLER ================= */
