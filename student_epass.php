@@ -630,6 +630,13 @@ if ($is_logged_in) {
             flex-wrap: wrap;
             box-shadow: var(--shadow-sm);
         }
+        .stu-hostel-pill {
+            flex-shrink: 0;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            border: 1px solid rgba(122, 24, 72, 0.2);
+        }
         .stu-profile-row {
             display: flex;
             align-items: center;
@@ -1050,6 +1057,11 @@ if ($is_logged_in) {
                     </div>
                 </div>
             </div>
+            <?php if ($is_hostel): ?>
+                <span class="epass-badge epass-badge-primary stu-hostel-pill">
+                    <i data-lucide="building-2"></i> Hostel E-Pass
+                </span>
+            <?php endif; ?>
         </section>
 
         <nav class="epass-tabs" role="tablist" aria-label="Student E-Pass Sections">
