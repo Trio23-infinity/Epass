@@ -68,8 +68,25 @@ if (isset($_POST['verify_return'])) {
     [$req_table, $req_id] = epassSplitCompositeId($_POST['req_id'] ?? '');
     $current_time = date("Y-m-d H:i:s");
     if ($req_id > 0) {
+        $qRow = $conn->prepare("SELECT * FROM epass_hostel_request WHERE id = ? LIMIT 1");
+        $qRow->execute([$req_id]);
+        $retRow = $qRow->fetch(PDO::FETCH_ASSOC);
+
         $stmt = $conn->prepare("UPDATE epass_hostel_request SET return_status = 1, return_actual_time = ? WHERE id = ?");
         $stmt->execute([$current_time, $req_id]);
+
+        // If student returned past promised return_date + return_time + 1 hour grace, email corresponding RT
+        if ($retRow && !empty($retRow['return_date']) && !empty($retRow['return_time'])) {
+            $promised_ts = strtotime($retRow['return_date'] . ' ' . $retRow['return_time']);
+            if ($promised_ts && strtotime($current_time) > ($promised_ts + 3600)) {
+                try {
+                    require_once __DIR__ . '/mail/mailer.php';
+                    sendLateReturnAlert($conn, $retRow, $current_time);
+                } catch (Throwable $e) {
+                    // Do not block gate check-in if mail fails
+                }
+            }
+        }
     }
     $reg_no = $_POST['reg_no'] ?? '';
     header("Location: gate_verification.php?returned=1&reg_no=" . urlencode($reg_no));
