@@ -309,14 +309,21 @@ function getStatusBadge($status, $specific_date = null) {
         }
         .pdf-mode {
             box-sizing: border-box !important;
-            width: 1000px !important;
-            max-width: 1000px !important;
+            width: 1050px !important;
+            max-width: 1050px !important;
             margin: 0 !important;
-            padding: 18px 22px 24px !important;
+            padding: 16px 20px 20px !important;
             border: 0 !important;
             border-radius: 0 !important;
             box-shadow: none !important;
             background: #ffffff !important;
+        }
+        .pdf-mode .report-header {
+            padding-bottom: 12px !important;
+            margin-bottom: 12px !important;
+        }
+        .pdf-mode .report-meta {
+            margin-bottom: 12px !important;
         }
         .pdf-mode .epass-table-wrap { overflow: visible !important; }
         .pdf-mode .epass-table {
@@ -333,6 +340,11 @@ function getStatusBadge($status, $specific_date = null) {
         .pdf-mode .sign-container {
             grid-template-columns: repeat(3, 1fr) !important;
             gap: 20px !important;
+            margin-top: 24px !important;
+            page-break-inside: avoid !important;
+        }
+        .pdf-mode .sign-container > div > div:first-child {
+            margin-bottom: 24px !important;
         }
         @media (max-width: 768px) {
             .rep-filter-group { width: 100%; min-width: 0; }
@@ -715,7 +727,7 @@ function generatePDF() {
         margin: [0.25, 0.25, 0.25, 0.25],
         filename: '<?php echo addslashes($report_title); ?>_<?php echo date("Ymd_His"); ?>.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 1000 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
     };
     html2pdf().set(options).from(clone).save();
