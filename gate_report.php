@@ -2,7 +2,7 @@
 session_start();
 require_once "config/db.php";
 
-if (empty($_SESSION['faculty_id']) && empty($_SESSION['principal_id'])) {
+if (empty($_SESSION['faculty_id']) && empty($_SESSION['principal_id']) && empty($_SESSION['head_warden_id'])) {
     header("Location: index.php");
     exit;
 }
@@ -54,13 +54,17 @@ elseif (isset($_SESSION['faculty_id'])) {
         $role_label     = 'Gate Staff';
     }
 }
+// Head Warden
+elseif (isset($_SESSION['head_warden_id'])) {
+    $role_label  = 'Head Warden';
+}
 // Principal
 elseif (isset($_SESSION['principal_id'])) {
     $role_label  = 'Principal';
 }
-// Warden
+// RT (Hostel)
 elseif (isset($_SESSION['warden_id'])) {
-    $role_label  = 'Warden';
+    $role_label  = 'RT';
 }
 else {
     $role_label = 'Gate Staff';
@@ -91,6 +95,10 @@ $downloader_name = $_GET['name']          ?? $role_label;
 $report_title    = strtoupper(str_replace('_', ' ', $report_type)) . " REPORT";
 $filter_year     = $_GET['year'] ?? '';
 $filter_status   = $_GET['status'] ?? 'approved'; // default to approved only
+$filter_stu_type = $_GET['student_type'] ?? 'all'; // all | dayscholar | hosteller
+if (!in_array($filter_stu_type, ['all', 'dayscholar', 'hosteller'], true)) {
+    $filter_stu_type = 'all';
+}
 
 /* ──────────────────────────────────────────────────────────
  * AJAX POLLING ENDPOINT — returns JSON summary for live update
@@ -114,6 +122,13 @@ if (isset($_GET['ajax_poll'])) {
         $pq .= " AND (department = ? OR department LIKE ?) AND (current_year != 1 OR (LOWER(TRIM(course)) NOT LIKE 'b.e%' AND LOWER(TRIM(course)) NOT LIKE 'b.tech%'))";
         $pp[] = $filter_dept;
         $pp[] = "%" . str_replace('&', '%', $filter_dept) . "%";
+    }
+
+    // Student Type Filter for AJAX Poll
+    if ($filter_stu_type === 'hosteller') {
+        $pq .= " AND LOWER(TRIM(stu_hostel)) = 'yes'";
+    } elseif ($filter_stu_type === 'dayscholar') {
+        $pq .= " AND LOWER(TRIM(stu_hostel)) != 'yes'";
     }
 
     // Status Filter for AJAX Poll
@@ -154,6 +169,11 @@ if ($filter_dept === "H&S") {
 if ($filter_year) {
     $query .= " AND current_year = ?";
     $params[] = $filter_year;
+}
+if ($filter_stu_type === 'hosteller') {
+    $query .= " AND LOWER(TRIM(stu_hostel)) = 'yes'";
+} elseif ($filter_stu_type === 'dayscholar') {
+    $query .= " AND LOWER(TRIM(stu_hostel)) != 'yes'";
 }
 
 // Status Filter for Main Query
@@ -459,6 +479,14 @@ function getStatusBadge($status, $specific_date = null) {
                     </select>
                 </div>
                 <div class="rep-filter-group">
+                    <label>Student Type</label>
+                    <select name="student_type" class="epass-select" onchange="this.form.submit()">
+                        <option value="all" <?php echo $filter_stu_type === 'all' ? 'selected' : ''; ?>>All Students</option>
+                        <option value="dayscholar" <?php echo $filter_stu_type === 'dayscholar' ? 'selected' : ''; ?>>Day Scholar</option>
+                        <option value="hosteller" <?php echo $filter_stu_type === 'hosteller' ? 'selected' : ''; ?>>Hosteller</option>
+                    </select>
+                </div>
+                <div class="rep-filter-group">
                     <label>Status</label>
                     <select name="status" class="epass-select" onchange="this.form.submit()">
                         <option value="all" <?php echo $filter_status == 'all' ? 'selected' : ''; ?>>All Records</option>
@@ -513,6 +541,13 @@ function getStatusBadge($status, $specific_date = null) {
                         ?> Department &middot;
                     <?php endif; ?>
                     <?php if ($filter_year): ?> Year <?php echo htmlspecialchars($filter_year); ?> &middot; <?php endif; ?>
+                    <?php
+                        echo match($filter_stu_type) {
+                            'hosteller'  => 'Hosteller &middot; ',
+                            'dayscholar' => 'Day Scholar &middot; ',
+                            default      => ''
+                        };
+                    ?>
                     Consolidated Report
                 </p>
                 <p>GRACE COLLEGE OF ENGINEERING, TUTICORIN</p>
@@ -553,9 +588,9 @@ function getStatusBadge($status, $specific_date = null) {
                             <th>Purpose</th>
                             <th>Out Time</th>
                             <th>Advisor</th>
-                            <th>Warden</th>
+                            <th>RT</th>
                             <th>HOD</th>
-                            <th>Principal</th>
+                            <th>Final Approval</th>
                             <th>Gate Exit</th>
                         </tr>
                     </thead>
@@ -567,8 +602,18 @@ function getStatusBadge($status, $specific_date = null) {
                         <tr>
                             <td data-label="S.No"><?php echo $idx + 1; ?></td>
                             <td data-label="Name / Reg">
+                                <?php
+                                    $is_h_row = (strtolower(trim((string)($row['stu_hostel'] ?? ''))) === 'yes');
+                                    $is_m_row = (strtolower(trim((string)($row['stu_gender'] ?? ''))) === 'male');
+                                ?>
                                 <div style="font-weight:700;color:var(--text-heading);"><?php echo strtoupper(htmlspecialchars($row['student_name'])); ?></div>
-                                <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($row['reg_no']); ?></div>
+                                <div style="font-size:12px;color:var(--text-secondary);">
+                                    <?php echo htmlspecialchars($row['reg_no']); ?>
+                                    &middot; <span style="font-weight:600;color:<?php echo $is_h_row ? 'var(--primary)' : 'var(--text-secondary)'; ?>;"><?php echo $is_h_row ? 'Hosteller' : 'Day Scholar'; ?></span>
+                                    <?php if ($is_h_row && !empty($row['room_no'])): ?>
+                                        &middot; Room: <?php echo htmlspecialchars($row['room_no']); ?>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                             <td data-label="Dept / Yr">
                                 <?php
@@ -597,9 +642,9 @@ function getStatusBadge($status, $specific_date = null) {
                                     if ($adv_direct) echo "<br><span style='color:var(--primary);font-size:10px;font-weight:700;'>(Approved by HOD)</span>";
                                 ?>
                             </td>
-                            <td data-label="Warden">
+                            <td data-label="RT">
                                 <?php
-                                    if ($row['stu_hostel'] == 'Yes') {
+                                    if ($is_h_row) {
                                         $war_direct = ($row['hod_status'] == 1 && (empty($row['warden_action_date']) || $row['warden_action_date'] == '0000-00-00 00:00:00'));
                                         echo getStatusBadge($row['warden_status'], $row['warden_action_date']);
                                         if ($war_direct) echo "<br><span style='color:var(--primary);font-size:10px;font-weight:700;'>(Approved by HOD)</span>";
@@ -609,9 +654,11 @@ function getStatusBadge($status, $specific_date = null) {
                                 ?>
                             </td>
                             <td data-label="HOD"><?php echo getStatusBadge($row['hod_status'], $row['hod_action_date']); ?></td>
-                            <td data-label="Principal">
+                            <td data-label="Final Approval">
                                 <?php
+                                    $final_role = ($is_h_row && $is_m_row) ? 'Head Warden' : 'Principal';
                                     echo getStatusBadge($row['principal_status'], $row['principal_action_date']);
+                                    echo '<br><span style="color:var(--text-secondary);font-size:10px;font-weight:600;">(' . $final_role . ')</span>';
                                     if ($row['cancel_status'] == 1) {
                                         echo '<br><span style="color:var(--text-muted);font-size:10px;font-weight:700;">(CANCELLED)</span>';
                                     }
@@ -683,7 +730,7 @@ function getStatusBadge($status, $specific_date = null) {
 
 <script>
 (function() {
-    const POLL_MS  = 3000;
+    const POLL_MS  = 8000;
     let   knownMaxId = <?php echo (int)$max_id; ?>;
     let   knownHash  = '<?php echo $status_hash; ?>';
     let   pollFail   = 0;
@@ -716,7 +763,8 @@ function getStatusBadge($status, $specific_date = null) {
                 else               updateDot('var(--warning)', 'Retrying…');
             });
     }
-    setInterval(doPoll, POLL_MS);
+    setInterval(() => { if (!document.hidden) doPoll(); }, POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) doPoll(); });
 })();
 
 function generatePDF() {
