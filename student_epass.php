@@ -247,50 +247,54 @@ if (isset($_GET['ajax_action'])) {
                 <?php } ?>
 
                 <?php if(!$active || $rejected){ ?>
-                <div class="epass-card">
+                <div class="epass-card stu-apply-card">
                     <h2 class="epass-card-title"><i data-lucide="square-pen"></i> Apply for E-Pass</h2>
                     <form method="POST" onsubmit="return validateApplication()">
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
-                                <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                        <div class="stu-section-box">
+                            <div class="stu-section-title"><i data-lucide="calendar-days"></i> Departure &amp; Reason</div>
+                            <div class="stu-form-grid-3">
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
+                                    <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
+                                    <input type="time" class="epass-input" name="time" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
+                                    <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
+                                        <option value="" disabled selected>Select Reason</option>
+                                        <option value="Semester Study Holiday">Semester Study Holiday</option>
+                                        <option value="Sem Leave">Sem Leave</option>
+                                        <option value="Sick">Sick</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
-                                <input type="time" class="epass-input" name="time" required>
+                            <div class="stu-field" id="otherPurposeGroup" style="display: none; margin-bottom: 0;">
+                                <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
+                                <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                             </div>
-                        </div>
-                        <div class="stu-field">
-                            <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
-                            <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
-                                <option value="" disabled selected>Select Reason</option>
-                                <option value="Semester Study Holiday">Semester Study Holiday</option>
-                                <option value="Sem Leave">Sem Leave</option>
-                                <option value="Sick">Sick</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                        <div class="stu-field" id="otherPurposeGroup" style="display: none;">
-                            <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
-                            <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                         </div>
                         <?php if ($is_hostel_sess): ?>
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
-                                <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                        <div class="stu-section-box">
+                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details</div>
+                            <div class="stu-form-grid-3">
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                    <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                    <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                    <input type="time" class="epass-input" name="return_time" required>
+                                </div>
                             </div>
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
-                                <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
-                            </div>
-                        </div>
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
-                                <input type="time" class="epass-input" name="return_time" required>
-                            </div>
-                            <div class="stu-field">
+                            <div class="stu-field" style="margin-bottom: 0;">
                                 <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
                                 <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
                             </div>
@@ -340,50 +344,54 @@ if (isset($_GET['ajax_action'])) {
             } else {
                 $status_hash = 'no_request';
                 ob_start(); ?>
-                <div class="epass-card">
+                <div class="epass-card stu-apply-card">
                     <h2 class="epass-card-title"><i data-lucide="square-pen"></i> Apply for E-Pass</h2>
                     <form method="POST" onsubmit="return validateApplication()">
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
-                                <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                        <div class="stu-section-box">
+                            <div class="stu-section-title"><i data-lucide="calendar-days"></i> Departure &amp; Reason</div>
+                            <div class="stu-form-grid-3">
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
+                                    <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
+                                    <input type="time" class="epass-input" name="time" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
+                                    <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
+                                        <option value="" disabled selected>Select Reason</option>
+                                        <option value="Semester Study Holiday">Semester Study Holiday</option>
+                                        <option value="Sem Leave">Sem Leave</option>
+                                        <option value="Sick">Sick</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
-                                <input type="time" class="epass-input" name="time" required>
+                            <div class="stu-field" id="otherPurposeGroup" style="display: none; margin-bottom: 0;">
+                                <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
+                                <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                             </div>
-                        </div>
-                        <div class="stu-field">
-                            <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
-                            <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
-                                <option value="" disabled selected>Select Reason</option>
-                                <option value="Semester Study Holiday">Semester Study Holiday</option>
-                                <option value="Sem Leave">Sem Leave</option>
-                                <option value="Sick">Sick</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                        <div class="stu-field" id="otherPurposeGroup" style="display: none;">
-                            <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
-                            <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                         </div>
                         <?php if ($is_hostel_sess): ?>
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
-                                <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                        <div class="stu-section-box">
+                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details</div>
+                            <div class="stu-form-grid-3">
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                    <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                    <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                    <input type="time" class="epass-input" name="return_time" required>
+                                </div>
                             </div>
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
-                                <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
-                            </div>
-                        </div>
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
-                                <input type="time" class="epass-input" name="return_time" required>
-                            </div>
-                            <div class="stu-field">
+                            <div class="stu-field" style="margin-bottom: 0;">
                                 <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
                                 <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
                             </div>
@@ -814,6 +822,35 @@ if ($is_logged_in) {
             grid-template-columns: 1fr 1fr;
             gap: 16px;
         }
+        .stu-form-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        .stu-apply-card {
+            max-width: 840px;
+            margin: 0 auto;
+        }
+        .stu-section-box {
+            background: var(--background-soft);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px 18px;
+            margin-bottom: 16px;
+        }
+        .stu-section-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--primary);
+            margin: 0 0 12px;
+        }
+        .stu-section-title svg { width: 15px; height: 15px; }
+        @media (max-width: 768px) {
+            .stu-form-grid, .stu-form-grid-3 { grid-template-columns: 1fr; }
+        }
         @media (max-width: 640px) {
             .stu-form-grid { grid-template-columns: 1fr; }
         }
@@ -1119,53 +1156,55 @@ if ($is_logged_in) {
             <?php } ?>
 
             <?php if(!$active){ ?>
-                <div class="epass-card" id="stuApplyCard">
+                <div class="epass-card stu-apply-card" id="stuApplyCard">
                     <h2 class="epass-card-title"><i data-lucide="square-pen"></i> Apply for E-Pass</h2>
                     <form method="POST" onsubmit="return validateApplication()">
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
-                                <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                        <div class="stu-section-box">
+                            <div class="stu-section-title"><i data-lucide="calendar-days"></i> Departure &amp; Reason</div>
+                            <div class="stu-form-grid-3">
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
+                                    <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
+                                    <input type="time" class="epass-input" name="time" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
+                                    <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
+                                        <option value="" disabled selected>Select Reason</option>
+                                        <option value="Semester Study Holiday">Semester Study Holiday</option>
+                                        <option value="Sem Leave">Sem Leave</option>
+                                        <option value="Sick">Sick</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
-                                <input type="time" class="epass-input" name="time" required>
+                            <div class="stu-field" id="otherPurposeGroup" style="display: none; margin-bottom: 0;">
+                                <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
+                                <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                             </div>
-                        </div>
-
-                        <div class="stu-field">
-                            <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
-                            <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
-                                <option value="" disabled selected>Select Reason</option>
-                                <option value="Semester Study Holiday">Semester Study Holiday</option>
-                                <option value="Sem Leave">Sem Leave</option>
-                                <option value="Sick">Sick</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-
-                        <div class="stu-field" id="otherPurposeGroup" style="display: none;">
-                            <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
-                            <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                         </div>
 
                         <?php if ($is_hostel): ?>
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
-                                <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                        <div class="stu-section-box">
+                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details</div>
+                            <div class="stu-form-grid-3">
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                    <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                    <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                    <input type="time" class="epass-input" name="return_time" required>
+                                </div>
                             </div>
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
-                                <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
-                            </div>
-                        </div>
-                        <div class="stu-form-grid">
-                            <div class="stu-field">
-                                <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
-                                <input type="time" class="epass-input" name="return_time" required>
-                            </div>
-                            <div class="stu-field">
+                            <div class="stu-field" style="margin-bottom: 0;">
                                 <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
                                 <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
                             </div>
