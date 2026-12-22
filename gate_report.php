@@ -588,15 +588,16 @@ function getStatusBadge($status, $specific_date = null) {
                             <th>Purpose</th>
                             <th>Out Time</th>
                             <th>Advisor</th>
-                            <th>RT</th>
+                            <?php $show_rt_col = ($filter_stu_type !== 'dayscholar'); ?>
+                            <?php if ($show_rt_col): ?><th>RT</th><?php endif; ?>
                             <th>HOD</th>
-                            <th>Final Approval</th>
+                            <th><?php echo $filter_stu_type === 'dayscholar' ? 'Principal' : 'Final Approval'; ?></th>
                             <th>Gate Exit</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (!$records): ?>
-                            <tr><td colspan="10" style="text-align:center;padding:42px;color:var(--text-muted);font-weight:600;">No records found for the selected period.</td></tr>
+                            <tr><td colspan="<?php echo $show_rt_col ? 10 : 9; ?>" style="text-align:center;padding:42px;color:var(--text-muted);font-weight:600;">No records found for the selected period.</td></tr>
                         <?php endif; ?>
                         <?php foreach ($records as $idx => $row): ?>
                         <tr>
@@ -642,6 +643,7 @@ function getStatusBadge($status, $specific_date = null) {
                                     if ($adv_direct) echo "<br><span style='color:var(--primary);font-size:10px;font-weight:700;'>(Approved by HOD)</span>";
                                 ?>
                             </td>
+                            <?php if ($show_rt_col): ?>
                             <td data-label="RT">
                                 <?php
                                     if ($is_h_row) {
@@ -653,12 +655,15 @@ function getStatusBadge($status, $specific_date = null) {
                                     }
                                 ?>
                             </td>
+                            <?php endif; ?>
                             <td data-label="HOD"><?php echo getStatusBadge($row['hod_status'], $row['hod_action_date']); ?></td>
-                            <td data-label="Final Approval">
+                            <td data-label="<?php echo $filter_stu_type === 'dayscholar' ? 'Principal' : 'Final Approval'; ?>">
                                 <?php
                                     $final_role = ($is_h_row && $is_m_row) ? 'Head Warden' : 'Principal';
                                     echo getStatusBadge($row['principal_status'], $row['principal_action_date']);
-                                    echo '<br><span style="color:var(--text-secondary);font-size:10px;font-weight:600;">(' . $final_role . ')</span>';
+                                    if ($filter_stu_type !== 'dayscholar') {
+                                        echo '<br><span style="color:var(--text-secondary);font-size:10px;font-weight:600;">(' . $final_role . ')</span>';
+                                    }
                                     if ($row['cancel_status'] == 1) {
                                         echo '<br><span style="color:var(--text-muted);font-size:10px;font-weight:700;">(CANCELLED)</span>';
                                     }
