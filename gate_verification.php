@@ -470,16 +470,110 @@ function getStudentPhoto($reg_no) {
             font-size: 28px;
             margin-bottom: 14px;
         }
+        #returnSuccessModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            background: rgba(50, 27, 59, 0.55);
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        #returnSuccessModal .modal-content {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 32px 28px;
+            text-align: center;
+            max-width: 420px;
+            width: 100%;
+            box-shadow: var(--shadow-md);
+            animation: epassModalIn 220ms var(--ease-smooth) both;
+        }
+        .gate-screen-border {
+            display: none;
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        .gate-screen-border.is-green {
+            display: block;
+            border: 9px solid #16a34a;
+            box-shadow: inset 0 0 44px rgba(22, 163, 74, 0.58);
+            animation: gateGreenPulse 1.2s ease-in-out infinite;
+        }
+        .gate-screen-border.is-red {
+            display: block;
+            border: 9px solid #dc2626;
+            box-shadow: inset 0 0 48px rgba(220, 38, 38, 0.65);
+            animation: gateRedPulse 0.9s ease-in-out infinite;
+        }
+        @keyframes gateGreenPulse {
+            0%, 100% { border-color: #16a34a; box-shadow: inset 0 0 44px rgba(22, 163, 74, 0.58); }
+            50% { border-color: #22c55e; box-shadow: inset 0 0 64px rgba(34, 197, 94, 0.78); }
+        }
+        @keyframes gateRedPulse {
+            0%, 100% { border-color: #dc2626; box-shadow: inset 0 0 48px rgba(220, 38, 38, 0.65); }
+            50% { border-color: #ef4444; box-shadow: inset 0 0 72px rgba(239, 68, 68, 0.85); }
+        }
     </style>
 </head>
 <body>
+<div id="gateScreenBorder" class="gate-screen-border <?php echo !empty($search_error) ? 'is-red' : ((isset($_GET['verified']) || isset($_GET['returned'])) ? 'is-green' : ''); ?>"></div>
 <div class="gate-shell">
     <div id="successModal">
         <div class="modal-content">
             <div class="success-icon"><i data-lucide="badge-check" style="width:32px;height:32px;"></i></div>
             <h1 style="margin:0 0 6px;font-size:22px;color:var(--text-heading);">STUDENT VERIFIED</h1>
             <p style="font-size:14.5px;color:var(--text-secondary);margin:0;">Outgoing Time recorded successfully.</p>
-            <p style="color:var(--primary);font-weight:700;margin-top:16px;font-size:13.5px;">Returning to home in 5 seconds...</p>
+            <p style="color:var(--primary);font-weight:700;margin-top:14px;font-size:13.5px;">Next student in 7 seconds...</p>
+            <button type="button" onclick="window.location.href='gate_verification.php'" class="epass-btn epass-btn-primary" style="margin-top:12px;width:100%;">
+                <i data-lucide="arrow-right"></i> Next Student
+            </button>
+        </div>
+    </div>
+
+    <?php
+        $returned_info = null;
+        if (isset($_GET['returned']) && !empty($_GET['reg_no'])) {
+            $rStmt = $conn->prepare("SELECT student_name, reg_no, room_no, return_date, return_time, return_actual_time FROM epass_hostel_request WHERE reg_no = ? AND return_status = 1 ORDER BY id DESC LIMIT 1");
+            $rStmt->execute([$_GET['reg_no']]);
+            $returned_info = $rStmt->fetch(PDO::FETCH_ASSOC);
+        }
+    ?>
+    <div id="returnSuccessModal">
+        <div class="modal-content">
+            <div class="success-icon"><i data-lucide="circle-check" style="width:32px;height:32px;"></i></div>
+            <h1 style="margin:0 0 6px;font-size:22px;color:var(--text-heading);">HOSTEL RETURN RECORDED</h1>
+            <?php if ($returned_info): ?>
+                <p style="font-size:16px;font-weight:800;color:var(--primary);margin:6px 0 2px;"><?php echo htmlspecialchars($returned_info['student_name']); ?></p>
+                <p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px;"><?php echo htmlspecialchars($returned_info['reg_no']); ?><?php if (!empty($returned_info['room_no'])): ?> &middot; Room <?php echo htmlspecialchars($returned_info['room_no']); ?><?php endif; ?></p>
+                <div style="background:var(--background-soft);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;font-size:13.5px;">
+                    <div><strong>Came Inside Time:</strong> <?php echo safe_date('d M Y, h:i A', $returned_info['return_actual_time']); ?></div>
+                    <?php
+                        $pTs = (!empty($returned_info['return_date']) && !empty($returned_info['return_time'])) ? strtotime($returned_info['return_date'] . ' ' . $returned_info['return_time']) : 0;
+                        $gTs = $pTs ? ($pTs + 3600) : 0;
+                        $aTs = !empty($returned_info['return_actual_time']) ? strtotime($returned_info['return_actual_time']) : time();
+                        $wasLate = ($gTs > 0 && $aTs > $gTs);
+                    ?>
+                    <div style="margin-top:6px;">
+                        <?php if ($wasLate): ?>
+                            <span class="epass-badge epass-badge-danger"><i data-lucide="triangle-alert"></i> Returned Late (RT Notified)</span>
+                        <?php else: ?>
+                            <span class="epass-badge epass-badge-success"><i data-lucide="circle-check"></i> Returned On Time</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php else: ?>
+                <p style="font-size:14.5px;color:var(--text-secondary);margin:0 0 12px;">Hostel student arrival time recorded successfully.</p>
+            <?php endif; ?>
+            <p style="color:var(--primary);font-weight:700;margin:0 0 12px;font-size:13.5px;">Next student in 7 seconds...</p>
+            <button type="button" onclick="window.location.href='gate_verification.php'" class="epass-btn epass-btn-primary" style="width:100%;">
+                <i data-lucide="arrow-right"></i> Next Student
+            </button>
         </div>
     </div>
 
@@ -577,9 +671,17 @@ function getStudentPhoto($reg_no) {
             <?php endif; ?>
 
             <?php if (isset($_GET['returned'])): ?>
-                <div style="background:var(--success-bg);color:var(--success);border:1px solid rgba(21,128,61,0.25);padding:14px 16px;border-radius:12px;margin-bottom:16px;font-weight:700;display:flex;align-items:center;gap:8px;">
-                    <i data-lucide="circle-check"></i> Hostel student return verified and recorded inside campus!
-                </div>
+                <script>
+                    window.addEventListener('load', function() {
+                        playSuccessSound();
+                        document.getElementById('returnSuccessModal').style.display = 'flex';
+                        setTimeout(() => {
+                            const b = document.getElementById('gateScreenBorder');
+                            if (b) b.classList.remove('is-green');
+                            window.location.href = 'gate_verification.php';
+                        }, 7000);
+                    });
+                </script>
             <?php endif; ?>
 
             <?php if ($hostel_return): ?>
@@ -669,7 +771,11 @@ function getStudentPhoto($reg_no) {
                     window.addEventListener('load', function() {
                         playSuccessSound();
                         document.getElementById('successModal').style.display = 'flex';
-                        setTimeout(() => { window.location.href = 'gate_verification.php'; }, 5000);
+                        setTimeout(() => {
+                            const b = document.getElementById('gateScreenBorder');
+                            if (b) b.classList.remove('is-green');
+                            window.location.href = 'gate_verification.php';
+                        }, 7000);
                     });
                 </script>
             <?php endif; ?>
