@@ -94,7 +94,7 @@ $report_type     = $_GET['type']          ?? 'Gate';
 $downloader_name = $_GET['name']          ?? $role_label;
 $report_title    = strtoupper(str_replace('_', ' ', $report_type)) . " REPORT";
 $filter_year     = $_GET['year'] ?? '';
-$filter_status   = $_GET['status'] ?? 'approved'; // default to approved only
+$filter_status   = $_GET['status'] ?? 'all'; // default to all records
 $filter_stu_type = $_GET['student_type'] ?? 'all'; // all | dayscholar | hosteller
 if (!in_array($filter_stu_type, ['all', 'dayscholar', 'hosteller'], true)) {
     $filter_stu_type = 'all';
