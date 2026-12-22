@@ -304,7 +304,21 @@ function getStatusBadge($status, $specific_date = null) {
             gap: 20px;
             margin-top: 42px;
         }
-        .pdf-mode { width: 1160px !important; max-width: none !important; box-shadow: none !important; }
+        .pdf-mode {
+            width: 1040px !important;
+            max-width: 1040px !important;
+            margin: 0 !important;
+            padding: 20px 24px 28px !important;
+            border: 0 !important;
+            box-shadow: none !important;
+        }
+        .pdf-mode .epass-table-wrap { overflow: visible !important; }
+        .pdf-mode .epass-table th,
+        .pdf-mode .epass-table td {
+            padding: 8px 8px !important;
+            font-size: 11.5px !important;
+            white-space: normal !important;
+        }
         @media (max-width: 768px) {
             .rep-filter-group { width: 100%; min-width: 0; }
             .report-paper { padding: 16px; }
@@ -673,13 +687,14 @@ function getStatusBadge($status, $specific_date = null) {
 
 function generatePDF() {
     const element = document.getElementById('reportContent');
+    window.scrollTo(0, 0);
     element.classList.add('pdf-mode');
     document.body.style.overflow = 'auto';
     const options = {
-        margin: 0.2,
+        margin: [0.25, 0.25, 0.25, 0.25],
         filename: '<?php echo $report_title; ?>_<?php echo date("Ymd_His"); ?>.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, width: 1200, windowWidth: 1200 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, width: 1040, windowWidth: 1040 },
         jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
     };
     html2pdf().set(options).from(element).save().then(() => {
