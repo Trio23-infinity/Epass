@@ -88,7 +88,7 @@ if (isset($_GET['ajax_action'])) {
 
                 // Single query for both Direct (advisor_status=0) and Verified (advisor_status=1) across day-scholar & hostel tables
                 $unionSql = epassUnionSubquery();
-                $q = $conn->prepare("SELECT e.*, c.cls_sem FROM $unionSql e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $local_cond AND e.advisor_status IN (0, 1) AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.applied_at DESC, e.id DESC");
+                $q = $conn->prepare("SELECT e.*, c.cls_sem FROM $unionSql e LEFT JOIN erp_class c ON e.cls_id=c.cls_id WHERE $local_cond AND e.advisor_status IN (0, 1) AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.applied_at DESC, e.id DESC");
                 $q->execute($local_params);
                 $allPending = $q->fetchAll(PDO::FETCH_ASSOC);
 
@@ -312,7 +312,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 $unionSql = epassUnionSubquery();
 
 // Single query for both Direct (advisor_status=0) and Verified (advisor_status=1)
-$q = $conn->prepare("SELECT e.*, c.cls_sem FROM $unionSql e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.advisor_status IN (0, 1) AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.applied_at DESC, e.id DESC");
+$q = $conn->prepare("SELECT e.*, c.cls_sem FROM $unionSql e LEFT JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.advisor_status IN (0, 1) AND e.hod_status=0 AND e.warden_status != -1 AND e.cancel_status=0 ORDER BY e.applied_at DESC, e.id DESC");
 $q->execute($hod_params);
 $allPending = $q->fetchAll(PDO::FETCH_ASSOC);
 
@@ -342,7 +342,7 @@ $showModal = false;
 if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
     $showModal = true;
 
-    $q = $conn->prepare("SELECT e.* FROM $unionSql e JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.hod_status IN (1, -1) AND DATE(e.hod_action_date)=? AND e.cancel_status=0 ORDER BY e.hod_action_date DESC");
+    $q = $conn->prepare("SELECT e.* FROM $unionSql e LEFT JOIN erp_class c ON e.cls_id=c.cls_id WHERE $hod_cond AND e.hod_status IN (1, -1) AND DATE(e.hod_action_date)=? AND e.cancel_status=0 ORDER BY e.hod_action_date DESC");
     $q->execute(array_merge($hod_params, [$trackDate]));
     foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $tr) {
         if ((int)$tr['hod_status'] === 1) {
