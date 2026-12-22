@@ -20,7 +20,8 @@ if (isset($_GET['ajax_action'])) {
                 $cls_id = $faculty['cls_id'];
                 
                 // Get pending students
-                $q = $conn->prepare("SELECT * FROM erp_epass_requests WHERE cls_id = ? AND advisor_status = 0 AND hod_status = 0 AND cancel_status = 0 AND ((LOWER(TRIM(stu_hostel))='yes' AND warden_status=1) OR LOWER(TRIM(stu_hostel))!='yes') ORDER BY id DESC");
+                $unionSql = epassUnionSubquery();
+                $q = $conn->prepare("SELECT * FROM $unionSql AS r WHERE cls_id = ? AND advisor_status = 0 AND hod_status = 0 AND cancel_status = 0 AND ((LOWER(TRIM(stu_hostel))='yes' AND warden_status=1) OR LOWER(TRIM(stu_hostel))!='yes') ORDER BY applied_at DESC, id DESC");
                 $q->execute([$cls_id]);
                 $students = $q->fetchAll(PDO::FETCH_ASSOC);
                 
@@ -73,8 +74,9 @@ if (isset($_GET['ajax_action'])) {
                         </td>
                         <td data-label="Action">
                             <div class="adv-actions">
-                                <button type="button" class="epass-btn epass-btn-success epass-btn-sm" onclick="openApprove(<?php echo $row['id']; ?>)"><i data-lucide="check"></i> Approve</button>
-                                <button type="button" class="epass-btn epass-btn-danger epass-btn-sm" onclick="openReject(<?php echo $row['id']; ?>)"><i data-lucide="x"></i> Reject</button>
+                                <?php $compId = htmlspecialchars($row['req_table'] . ':' . $row['id']); ?>
+                                <button type="button" class="epass-btn epass-btn-success epass-btn-sm" onclick="openApprove('<?php echo $compId; ?>')"><i data-lucide="check"></i> Approve</button>
+                                <button type="button" class="epass-btn epass-btn-danger epass-btn-sm" onclick="openReject('<?php echo $compId; ?>')"><i data-lucide="x"></i> Reject</button>
                             </div>
                         </td>
                     </tr>
@@ -82,7 +84,7 @@ if (isset($_GET['ajax_action'])) {
                 $pending_html = ob_get_clean();
 
                 // Get cancellations
-                $qc = $conn->prepare("SELECT * FROM erp_epass_requests WHERE cls_id = ? AND cancel_status = 1 AND (advisor_student_cancellation_response IS NULL OR advisor_student_cancellation_response = '') ORDER BY id DESC");
+                $qc = $conn->prepare("SELECT * FROM $unionSql AS r WHERE cls_id = ? AND cancel_status = 1 AND (advisor_student_cancellation_response IS NULL OR advisor_student_cancellation_response = '') ORDER BY applied_at DESC, id DESC");
                 $qc->execute([$cls_id]);
                 $cancelled = $qc->fetchAll(PDO::FETCH_ASSOC);
 
@@ -111,7 +113,7 @@ if (isset($_GET['ajax_action'])) {
                                 <td data-label="Cancel Reason" style="color:var(--danger);font-style:italic;"><?php echo htmlspecialchars($c['cancel_reason']); ?></td>
                                 <td data-label="Action">
                                     <form method="POST">
-                                        <input type="hidden" name="noted_cancel_id" value="<?php echo $c['id']; ?>">
+                                        <input type="hidden" name="noted_cancel_id" value="<?php echo htmlspecialchars($c['req_table'] . ':' . $c['id']); ?>">
                                         <button class="epass-btn epass-btn-secondary epass-btn-sm"><i data-lucide="check"></i> Noted</button>
                                     </form>
                                 </td>
@@ -185,40 +187,45 @@ $current_time=date("Y-m-d H:i:s");
 
 /* APPROVE */
 if(isset($_POST['approve_id'])){
-$conn->prepare("UPDATE erp_epass_requests 
+[$tbl, $reqId] = epassSplitCompositeId($_POST['approve_id']);
+$conn->prepare("UPDATE {$tbl} 
 SET advisor_status=1,
 advisor_remark=?,
 advisor_action_date=? 
 WHERE id=?")
-->execute([$_POST['approve_remark'],$current_time,$_POST['approve_id']]);
+->execute([$_POST['approve_remark'],$current_time,$reqId]);
 }
 
 /* REJECT */
 if(isset($_POST['reject_id'])){
-$conn->prepare("UPDATE erp_epass_requests 
+[$tbl, $reqId] = epassSplitCompositeId($_POST['reject_id']);
+$conn->prepare("UPDATE {$tbl} 
 SET advisor_status=-1,
 rejected_reason=?,
 rejected_by='Advisor',
 advisor_action_date=? 
 WHERE id=?")
-->execute([$_POST['reject_reason'],$current_time,$_POST['reject_id']]);
+->execute([$_POST['reject_reason'],$current_time,$reqId]);
 }
 
 /* NOTED CANCELLATION */
 if(isset($_POST['noted_cancel_id'])){
-$conn->prepare("UPDATE erp_epass_requests 
+[$tbl, $reqId] = epassSplitCompositeId($_POST['noted_cancel_id']);
+$conn->prepare("UPDATE {$tbl} 
 SET advisor_student_cancellation_response='Noted'
 WHERE id=?")
-->execute([$_POST['noted_cancel_id']]);
+->execute([$reqId]);
 }
 
 header("Location: advisor_epass.php");
 exit;
 }
 
+$unionSql = epassUnionSubquery();
+
 /* ================= FETCH PENDING ================= */
 $stmt=$conn->prepare("
-SELECT * FROM erp_epass_requests 
+SELECT * FROM $unionSql AS r 
 WHERE cls_id=? 
 AND advisor_status=0 
 AND hod_status=0 
@@ -238,7 +245,7 @@ if($students){
 
 /* ================= FETCH CANCELLED ================= */
 $stmt=$conn->prepare("
-SELECT * FROM erp_epass_requests 
+SELECT * FROM $unionSql AS r 
 WHERE cls_id=? 
 AND cancel_status=1 
 AND (advisor_student_cancellation_response IS NULL OR advisor_student_cancellation_response = '') 
@@ -249,7 +256,7 @@ $cancelled=$stmt->fetchAll(PDO::FETCH_ASSOC);
 
 /* ================= FETCH COMPLETED (TODAY) ================= */
 $stmt=$conn->prepare("
-SELECT * FROM erp_epass_requests 
+SELECT * FROM $unionSql AS r 
 WHERE cls_id=? 
 AND advisor_status!=0 
 AND advisor_student_cancellation_response IS NULL
@@ -268,7 +275,7 @@ $date=$_GET['track_date'];
 $showModal=true;
 
 $hist=$conn->prepare("
-SELECT * FROM erp_epass_requests
+SELECT * FROM $unionSql AS r
 WHERE cls_id=?
 AND DATE(advisor_action_date)=?
 AND advisor_status!=0
@@ -519,8 +526,9 @@ if($row['advisor_status']==-1) $rejected[]=$row;
                             </td>
                             <td data-label="Action">
                                 <div class="adv-actions">
-                                    <button type="button" class="epass-btn epass-btn-success epass-btn-sm" onclick="openApprove(<?php echo $row['id']; ?>)"><i data-lucide="check"></i> Approve</button>
-                                    <button type="button" class="epass-btn epass-btn-danger epass-btn-sm" onclick="openReject(<?php echo $row['id']; ?>)"><i data-lucide="x"></i> Reject</button>
+                                    <?php $compId = htmlspecialchars($row['req_table'] . ':' . $row['id']); ?>
+                                    <button type="button" class="epass-btn epass-btn-success epass-btn-sm" onclick="openApprove('<?php echo $compId; ?>')"><i data-lucide="check"></i> Approve</button>
+                                    <button type="button" class="epass-btn epass-btn-danger epass-btn-sm" onclick="openReject('<?php echo $compId; ?>')"><i data-lucide="x"></i> Reject</button>
                                 </div>
                             </td>
                         </tr>
@@ -555,7 +563,7 @@ if($row['advisor_status']==-1) $rejected[]=$row;
                             <td data-label="Cancel Reason" style="color:var(--danger);font-style:italic;"><?php echo htmlspecialchars($c['cancel_reason']); ?></td>
                             <td data-label="Action">
                                 <form method="POST">
-                                    <input type="hidden" name="noted_cancel_id" value="<?php echo $c['id']; ?>">
+                                    <input type="hidden" name="noted_cancel_id" value="<?php echo htmlspecialchars($c['req_table'] . ':' . $c['id']); ?>">
                                     <button class="epass-btn epass-btn-secondary epass-btn-sm"><i data-lucide="check"></i> Noted</button>
                                 </form>
                             </td>

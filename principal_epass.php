@@ -23,7 +23,8 @@ if (isset($_GET['ajax_action'])) {
             $f_dept = $_GET['dept'] ?? "";
             $f_year = $_GET['year'] ?? "";
             
-            $sql = "SELECT * FROM erp_epass_requests WHERE hod_status = 1 AND principal_status = 0 AND cancel_status = 0";
+            $unionSql = epassUnionSubquery();
+            $sql = "SELECT * FROM $unionSql AS r WHERE hod_status = 1 AND principal_status = 0 AND cancel_status = 0";
             $params = [];
             
             if ($f_dept === "H&S") {
@@ -54,7 +55,7 @@ if (isset($_GET['ajax_action'])) {
                 $h_st = (int)($r['hod_status'] ?? 0);
             ?>
                 <tr>
-                    <td><input type="checkbox" name="selected[]" value="<?php echo $r['id']; ?>" class="stu-cb epass-cb" onchange="toggleRowSelection(this)"></td>
+                    <?php $compId = htmlspecialchars($r['req_table'] . ':' . $r['id']); ?><td><input type="checkbox" name="selected[]" value="<?php echo $compId; ?>" class="stu-cb epass-cb" onchange="toggleRowSelection(this)"></td>
                     <td data-label="Student">
                         <div style="display:flex;align-items:center;gap:10px;">
                             <span class="epass-avatar"><?php echo htmlspecialchars($initials); ?></span>
@@ -86,8 +87,8 @@ if (isset($_GET['ajax_action'])) {
                     </td>
                     <td data-label="Action">
                         <div class="pri-actions">
-                            <button type="submit" name="approve_one" value="<?php echo $r['id']; ?>" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>
-                            <button type="button" onclick="openReject(<?php echo $r['id']; ?>)" class="epass-btn epass-btn-danger epass-btn-sm"><i data-lucide="x"></i> Reject</button>
+                            <button type="submit" name="approve_one" value="<?php echo $compId; ?>" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>
+                            <button type="button" onclick="openReject('<?php echo $compId; ?>')" class="epass-btn epass-btn-danger epass-btn-sm"><i data-lucide="x"></i> Reject</button>
                         </div>
                     </td>
                 </tr>
@@ -161,31 +162,45 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     /* Single Approve */
     if (isset($_POST['approve_one'])) {
-        $conn->prepare("UPDATE erp_epass_requests SET principal_status=1, principal_action_date=? WHERE id=?")
-            ->execute([$time, $_POST['approve_one']]);
+        [$tbl, $reqId] = epassSplitCompositeId($_POST['approve_one']);
+        $conn->prepare("UPDATE {$tbl} SET principal_status=1, principal_action_date=? WHERE id=?")
+            ->execute([$time, $reqId]);
     }
 
     /* Single Reject */
     if (isset($_POST['reject_one'])) {
+        [$tbl, $reqId] = epassSplitCompositeId($_POST['reject_one']);
         $remark = !empty($_POST['reject_reason']) ? $_POST['reject_reason'] : 'Rejected';
-        $conn->prepare("UPDATE erp_epass_requests SET principal_status=-1, rejected_reason=?, rejected_by='Principal', principal_action_date=? WHERE id=?")
-            ->execute([$remark, $time, $_POST['reject_one']]);
+        $conn->prepare("UPDATE {$tbl} SET principal_status=-1, rejected_reason=?, rejected_by='Principal', principal_action_date=? WHERE id=?")
+            ->execute([$remark, $time, $reqId]);
     }
 
     /* Bulk Approve */
     if (isset($_POST['bulk_approve']) && isset($_POST['selected'])) {
-        foreach ($_POST['selected'] as $id) {
-            $conn->prepare("UPDATE erp_epass_requests SET principal_status=1, principal_action_date=? WHERE id=?")
-                ->execute([$time, $id]);
+        $byTable = [];
+        foreach ((array)$_POST['selected'] as $raw) {
+            [$tbl, $reqId] = epassSplitCompositeId($raw);
+            if ($reqId > 0) $byTable[$tbl][] = $reqId;
+        }
+        foreach ($byTable as $tbl => $ids) {
+            $phs = implode(',', array_fill(0, count($ids), '?'));
+            $conn->prepare("UPDATE {$tbl} SET principal_status=1, principal_action_date=? WHERE id IN ($phs)")
+                ->execute(array_merge([$time], $ids));
         }
     }
 
     /* Bulk Reject */
     if (isset($_POST['bulk_reject']) && isset($_POST['selected'])) {
         $remark = !empty($_POST['reject_reason']) ? $_POST['reject_reason'] : 'Bulk Rejected';
-        foreach ($_POST['selected'] as $id) {
-            $conn->prepare("UPDATE erp_epass_requests SET principal_status=-1, rejected_reason=?, rejected_by='Principal', principal_action_date=? WHERE id=?")
-                ->execute([$remark, $time, $id]);
+        $byTable = [];
+        foreach ((array)$_POST['selected'] as $raw) {
+            [$tbl, $reqId] = epassSplitCompositeId($raw);
+            if ($reqId > 0) $byTable[$tbl][] = $reqId;
+        }
+        foreach ($byTable as $tbl => $ids) {
+            $phs = implode(',', array_fill(0, count($ids), '?'));
+            $conn->prepare("UPDATE {$tbl} SET principal_status=-1, rejected_reason=?, rejected_by='Principal', principal_action_date=? WHERE id IN ($phs)")
+                ->execute(array_merge([$remark, $time], $ids));
         }
     }
 
@@ -202,12 +217,13 @@ $trackDate = $_GET['track_date'] ?? date('Y-m-d');
 
 // Departments
 $departments = [];
-$dstmt = $conn->prepare("SELECT DISTINCT department FROM erp_epass_requests WHERE department IS NOT NULL AND department!='' ORDER BY department");
+$unionSql = epassUnionSubquery();
+$dstmt = $conn->prepare("SELECT DISTINCT department FROM $unionSql AS r WHERE department IS NOT NULL AND department!='' ORDER BY department");
 $dstmt->execute();
 $departments = $dstmt->fetchAll(PDO::FETCH_COLUMN);
 
 // Pending Requests
-$sql = "SELECT * FROM erp_epass_requests WHERE hod_status=1 AND principal_status=0 AND cancel_status=0";
+$sql = "SELECT * FROM $unionSql AS r WHERE hod_status=1 AND principal_status=0 AND cancel_status=0";
 $params = [];
 if ($filter_dept === "H&S") {
     $sql .= " AND current_year = 1 AND course IN ('B.E', 'B.Tech')";
@@ -243,7 +259,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
     $start = $trackDate . " 00:00:00";
     $end = $trackDate . " 23:59:59";
 
-    $q = $conn->prepare("SELECT * FROM erp_epass_requests WHERE principal_action_date BETWEEN ? AND ? AND cancel_status=0 ORDER BY principal_action_date DESC");
+    $q = $conn->prepare("SELECT * FROM $unionSql AS r WHERE principal_action_date BETWEEN ? AND ? AND cancel_status=0 ORDER BY principal_action_date DESC");
     $q->execute([$start, $end]);
     $history = $q->fetchAll(PDO::FETCH_ASSOC);
 
@@ -507,7 +523,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                             $h_st = (int)($r['hod_status'] ?? 0);
                         ?>
                             <tr>
-                                <td><input type="checkbox" name="selected[]" value="<?php echo $r['id']; ?>" class="stu-cb epass-cb" onchange="toggleRowSelection(this)"></td>
+                                <?php $compId = htmlspecialchars($r['req_table'] . ':' . $r['id']); ?><td><input type="checkbox" name="selected[]" value="<?php echo $compId; ?>" class="stu-cb epass-cb" onchange="toggleRowSelection(this)"></td>
                                 <td data-label="Student">
                                     <div style="display:flex;align-items:center;gap:10px;">
                                         <span class="epass-avatar"><?php echo htmlspecialchars($initials); ?></span>
@@ -539,8 +555,8 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                 </td>
                                 <td data-label="Action">
                                     <div class="pri-actions">
-                                        <button type="submit" name="approve_one" value="<?php echo $r['id']; ?>" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>
-                                        <button type="button" onclick="openReject(<?php echo $r['id']; ?>)" class="epass-btn epass-btn-danger epass-btn-sm"><i data-lucide="x"></i> Reject</button>
+                                        <button type="submit" name="approve_one" value="<?php echo $compId; ?>" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>
+                                        <button type="button" onclick="openReject('<?php echo $compId; ?>')" class="epass-btn epass-btn-danger epass-btn-sm"><i data-lucide="x"></i> Reject</button>
                                     </div>
                                 </td>
                             </tr>

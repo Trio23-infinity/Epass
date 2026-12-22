@@ -45,12 +45,12 @@ $API_URL = "http://127.0.0.1:4433";
 // Handle Face Verification via Native Python Script
 // Handle Manual Verification Success
 if (isset($_POST['verify_success']) || isset($_POST['manual_verify'])) {
-    $req_id = $_POST['req_id'];
+    [$req_table, $req_id] = epassSplitCompositeId($_POST['req_id']);
     $current_time = date("Y-m-d H:i:s");
     
     $verify_status = isset($_POST['qr_mode']) ? 3 : 2; // Default to manual (2) unless QR (3)
     
-    $stmt = $conn->prepare("UPDATE erp_epass_requests SET final_verified_status = ?, out_going_time = ? WHERE id = ?");
+    $stmt = $conn->prepare("UPDATE {$req_table} SET final_verified_status = ?, out_going_time = ? WHERE id = ?");
     $stmt->execute([$verify_status, $current_time, $req_id]);
     
     if (isset($_POST['manual_verify'])) {
@@ -119,8 +119,9 @@ if (isset($_POST['run_python_face'])) {
 
     if ($output !== false && strpos($output, "VERIFIED") !== false) {
         $current_time = date("Y-m-d H:i:s");
-        $stmt = $conn->prepare("UPDATE erp_epass_requests SET final_verified_status = 1, out_going_time = ? WHERE id = ?");
-        $stmt->execute([$current_time, $req_id]);
+        [$req_table, $real_req_id] = epassSplitCompositeId($req_id);
+        $stmt = $conn->prepare("UPDATE {$req_table} SET final_verified_status = 1, out_going_time = ? WHERE id = ?");
+        $stmt->execute([$current_time, $real_req_id]);
         echo json_encode(["status" => "success"]);
     } else {
         echo json_encode(["status" => "failed", "output" => $output]);
@@ -140,8 +141,9 @@ if (isset($_GET['reg_no'])) {
     try {
         // Only allow showing an e-pass if it is NOT verified, 
         // OR if it IS verified but the outgoing time was within the last 10 minutes
+        $unionSql = epassUnionSubquery();
         $stmt = $conn->prepare("
-            SELECT * FROM erp_epass_requests 
+            SELECT * FROM $unionSql AS r 
             WHERE reg_no = ? AND principal_status = 1 AND cancel_status = 0
             AND (
                 (final_verified_status = 0 AND TIMESTAMPDIFF(SECOND, CONCAT(out_date, ' ', out_time), NOW()) <= 3600)
@@ -156,7 +158,7 @@ if (isset($_GET['reg_no'])) {
             $search_error = "No active approved e-pass found, or the pass expired 10 minutes ago.";
             
             // Fetch history if no active pass found
-            $history_stmt = $conn->prepare("SELECT * FROM erp_epass_requests WHERE reg_no = ? ORDER BY id DESC LIMIT 5");
+            $history_stmt = $conn->prepare("SELECT * FROM $unionSql AS r WHERE reg_no = ? ORDER BY applied_at DESC, id DESC LIMIT 5");
             $history_stmt->execute([$reg_no]);
             $history_records = $history_stmt->fetchAll(PDO::FETCH_ASSOC);
         }
@@ -219,7 +221,8 @@ if ($show_special_access && (isset($_GET['f_year']) || isset($_GET['f_dept']))) 
     $f_year = $_GET['f_year'] ?? '';
     $f_dept = $_GET['f_dept'] ?? '';
     
-    $f_sql = "SELECT * FROM erp_epass_requests WHERE principal_status = 1 AND cancel_status = 0 AND final_verified_status = 0";
+    $unionSql = epassUnionSubquery();
+    $f_sql = "SELECT * FROM $unionSql AS r WHERE principal_status = 1 AND cancel_status = 0 AND final_verified_status = 0";
     $f_params = [];
     
     if ($f_year) {
@@ -562,7 +565,7 @@ function getStudentPhoto($reg_no) {
                         <?php if ($student['final_verified_status'] == 0): ?>
                         <div style="display:flex;gap:10px;margin-top:15px;">
                             <form method="POST" style="flex:1;width:100%;" onsubmit="return confirm('Verify this student manually?')">
-                                <input type="hidden" name="req_id" value="<?php echo $student['id']; ?>">
+                                <input type="hidden" name="req_id" value="<?php echo htmlspecialchars($student['req_table'] . ':' . $student['id']); ?>">
                                 <input type="hidden" name="reg_no" value="<?php echo htmlspecialchars($student['reg_no']); ?>">
                                 <button type="submit" name="manual_verify" class="epass-btn epass-btn-primary" style="width:100%;">
                                     <i data-lucide="check"></i> Manual Verify
@@ -793,7 +796,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         autoVerfContainer.innerHTML = 'Verifying... Please wait.';
                         const form = document.createElement('form');
                         form.method = 'POST';
-                        const f1 = document.createElement('input'); f1.type = 'hidden'; f1.name = 'req_id'; f1.value = '<?php echo $student ? $student['id'] : ''; ?>';
+                        const f1 = document.createElement('input'); f1.type = 'hidden'; f1.name = 'req_id'; f1.value = '<?php echo $student ? htmlspecialchars($student['req_table'] . ':' . $student['id']) : ''; ?>';
                         const f2 = document.createElement('input'); f2.type = 'hidden'; f2.name = 'reg_no'; f2.value = '<?php echo $student ? $student['reg_no'] : ''; ?>';
                         const f3 = document.createElement('input'); f3.type = 'hidden'; f3.name = 'manual_verify'; f3.value = '1';
                         const f4 = document.createElement('input'); f4.type = 'hidden'; f4.name = 'qr_mode'; f4.value = '1';

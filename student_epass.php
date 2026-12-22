@@ -202,7 +202,9 @@ if (isset($_GET['ajax_action'])) {
     if ($_GET['ajax_action'] === 'check_updates' && isset($_SESSION['student_regno'])) {
         try {
             $regno = $_SESSION['student_regno'];
-            $q = $conn->prepare("SELECT * FROM erp_epass_requests WHERE reg_no = ? ORDER BY id DESC LIMIT 1");
+            $is_hostel_sess = !empty($_SESSION['student_is_hostel']);
+            $req_table = $is_hostel_sess ? 'epass_hostel_requests' : 'erp_epass_requests';
+            $q = $conn->prepare("SELECT * FROM {$req_table} WHERE reg_no = ? ORDER BY id DESC LIMIT 1");
             $q->execute([$regno]);
             $request = $q->fetch(PDO::FETCH_ASSOC);
 
@@ -261,6 +263,28 @@ if (isset($_GET['ajax_action'])) {
                             <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
                             <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                         </div>
+                        <?php if ($is_hostel_sess): ?>
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
+                            </div>
+                        </div>
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                <input type="time" class="epass-input" name="return_time" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
+                                <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                         <label class="stu-emergency-toggle">
                             <input type="checkbox" name="emergency" id="emergencyCheck">
                             <span class="stu-emergency-box"><i data-lucide="triangle-alert"></i> This is an Emergency Request</span>
@@ -276,6 +300,12 @@ if (isset($_GET['ajax_action'])) {
                             <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="briefcase-business"></i> Reason</span><span class="stu-detail-v"><?= htmlspecialchars($request['purpose'] ?? '') ?></span></div>
                             <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="calendar-days"></i> Out Date</span><span class="stu-detail-v"><?= htmlspecialchars($request['out_date'] ?? '') ?></span></div>
                             <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="clock-3"></i> Out Time</span><span class="stu-detail-v"><?= htmlspecialchars($request['out_time'] ?? '') ?></span></div>
+                            <?php if ($is_hostel): ?>
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="bed-double"></i> Room No.</span><span class="stu-detail-v"><?= htmlspecialchars($request['room_no'] ?? '') ?></span></div>
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="map-pin"></i> Address</span><span class="stu-detail-v"><?= htmlspecialchars($request['address'] ?? '') ?></span></div>
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="calendar-days"></i> Return Date</span><span class="stu-detail-v"><?= htmlspecialchars(safe_date('d M, Y', $request['return_date'] ?? '')) ?></span></div>
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="clock-3"></i> Return Time</span><span class="stu-detail-v"><?= htmlspecialchars(safe_date('h:i A', $request['return_time'] ?? '')) ?></span></div>
+                            <?php endif; ?>
                         </div>
                         <?php if($request['principal_status'] != 1): ?>
                         <form method="POST" id="cancelPendingForm" style="margin-top: 20px;">
@@ -326,6 +356,28 @@ if (isset($_GET['ajax_action'])) {
                             <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
                             <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                         </div>
+                        <?php if ($is_hostel_sess): ?>
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
+                            </div>
+                        </div>
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                <input type="time" class="epass-input" name="return_time" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
+                                <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                         <label class="stu-emergency-toggle">
                             <input type="checkbox" name="emergency" id="emergencyCheck">
                             <span class="stu-emergency-box"><i data-lucide="triangle-alert"></i> This is an Emergency Request</span>
@@ -393,7 +445,9 @@ if ($is_logged_in) {
     $current_sem = (int)$class['cls_sem'];
     $current_year = ceil($current_sem / 2);
     $course = $class['cls_course'];
-    $is_hostel = strtolower($student['stu_hostel'] ?? '') == "yes";
+    $is_hostel = strtolower(trim($student['stu_hostel'] ?? '')) === "yes";
+    $_SESSION['student_is_hostel'] = $is_hostel;
+    $req_table = $is_hostel ? 'epass_hostel_requests' : 'erp_epass_requests';
 }
 
 /* ================= APPLY LOGIC (IF LOGGED IN) ================= */
@@ -410,6 +464,26 @@ if($is_logged_in && isset($_POST['apply'])){
         $_SESSION['type'] = "danger";
         header("Location: student_epass.php");
         exit;
+    }
+
+    $room_no = trim($_POST['room_no'] ?? '');
+    $address = trim($_POST['address'] ?? '');
+    $return_date = trim($_POST['return_date'] ?? '');
+    $return_time = trim($_POST['return_time'] ?? '');
+
+    if ($is_hostel) {
+        if ($room_no === '' || $address === '' || $return_date === '' || $return_time === '') {
+            $_SESSION['msg'] = "Please fill Room No, Address, Return Date, and Return Time.";
+            $_SESSION['type'] = "danger";
+            header("Location: student_epass.php");
+            exit;
+        }
+        if (strtotime($return_date) < strtotime($date)) {
+            $_SESSION['msg'] = "Return date cannot be earlier than Out date!";
+            $_SESSION['type'] = "danger";
+            header("Location: student_epass.php");
+            exit;
+        }
     }
 
     $is_emergency = isset($_POST['emergency']) ? true : false;
@@ -444,10 +518,10 @@ if($is_logged_in && isset($_POST['apply'])){
     $m_no = $student['stu_mmobile'] ?? '';
     $c_no = $_POST['changed_number'] ?? null;
 
-    $check = $conn->prepare("SELECT * FROM erp_epass_requests WHERE reg_no = ? AND cancel_status = 0 AND principal_status = 0 AND warden_status != -1 AND advisor_status != -1 AND hod_status != -1");
+    $check = $conn->prepare("SELECT id FROM {$req_table} WHERE reg_no = ? AND cancel_status = 0 AND principal_status = 0 AND warden_status != -1 AND advisor_status != -1 AND hod_status != -1 LIMIT 1");
     $check->execute([$reg_no]);
 
-    if($check->rowCount() > 0){
+    if($check->fetch()){
         $_SESSION['msg'] = "You already have active request!";
         $_SESSION['type'] = "danger";
     } else {
@@ -455,8 +529,13 @@ if($is_logged_in && isset($_POST['apply'])){
         $stu_gender = $student['stu_gender'] ?? '';
         $stu_hostel = $student['stu_hostel'] ?? '';
         $stu_dept = getStudentDept($student);
-        $insert = $conn->prepare("INSERT INTO erp_epass_requests (reg_no, cls_id, student_name, stu_gender, stu_hostel, department, course, current_year, current_sem, purpose, out_date, out_time, student_father_no, mother_no, changed_number, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $insert->execute([$reg_no, $student['cls_id'], $student['stu_fname']." ".$student['stu_lname'], $stu_gender, $stu_hostel, $stu_dept, $course, $current_year, $current_sem, $final_purpose, $date, $time, $f_no, $m_no, $c_no, $applied_at]);
+        if ($is_hostel) {
+            $insert = $conn->prepare("INSERT INTO epass_hostel_requests (reg_no, cls_id, student_name, stu_gender, stu_hostel, room_no, address, department, course, current_year, current_sem, purpose, out_date, out_time, return_date, return_time, student_father_no, mother_no, changed_number, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $insert->execute([$reg_no, $student['cls_id'], $student['stu_fname']." ".$student['stu_lname'], $stu_gender, $stu_hostel, $room_no, $address, $stu_dept, $course, $current_year, $current_sem, $final_purpose, $date, $time, $return_date, $return_time, $f_no, $m_no, $c_no, $applied_at]);
+        } else {
+            $insert = $conn->prepare("INSERT INTO erp_epass_requests (reg_no, cls_id, student_name, stu_gender, stu_hostel, department, course, current_year, current_sem, purpose, out_date, out_time, student_father_no, mother_no, changed_number, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $insert->execute([$reg_no, $student['cls_id'], $student['stu_fname']." ".$student['stu_lname'], $stu_gender, $stu_hostel, $stu_dept, $course, $current_year, $current_sem, $final_purpose, $date, $time, $f_no, $m_no, $c_no, $applied_at]);
+        }
         $_SESSION['msg'] = "Request Submitted Successfully!";
         $_SESSION['type'] = "success";
     }
@@ -467,7 +546,7 @@ if($is_logged_in && isset($_POST['apply'])){
 /* ================= CANCEL LOGIC ================= */
 if($is_logged_in && isset($_POST['cancel'])){
     $reason = $_POST['cancel_reason'];
-    $update = $conn->prepare("UPDATE erp_epass_requests SET cancel_status = 1, cancel_reason = ? WHERE reg_no = ? AND cancel_status = 0");
+    $update = $conn->prepare("UPDATE {$req_table} SET cancel_status = 1, cancel_reason = ? WHERE reg_no = ? AND cancel_status = 0");
     $update->execute([$reason,$reg_no]);
     $_SESSION['msg'] = "Request Cancelled!";
     $_SESSION['type'] = "danger";
@@ -484,7 +563,7 @@ $rejected_reason = "";
 $active = false;
 
 if ($is_logged_in) {
-    $stmt = $conn->prepare("SELECT * FROM erp_epass_requests WHERE reg_no = ? ORDER BY id DESC LIMIT 1");
+    $stmt = $conn->prepare("SELECT * FROM {$req_table} WHERE reg_no = ? ORDER BY id DESC LIMIT 1");
     $stmt->execute([$reg_no]);
     $request = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -500,7 +579,7 @@ if ($is_logged_in) {
     }
 
     if (isset($_POST['dismiss_approved_pass']) && isset($_POST['req_id'])) {
-        $update = $conn->prepare("UPDATE erp_epass_requests SET cancel_status = 1, cancel_reason = 'User re-applied after approval' WHERE id = ?");
+        $update = $conn->prepare("UPDATE {$req_table} SET cancel_status = 1, cancel_reason = 'User re-applied after approval' WHERE id = ?");
         $update->execute([$_POST['req_id']]);
         $_SESSION['msg'] = "Previous E-Pass cancelled. You can apply again.";
         $_SESSION['type'] = "success";
@@ -1047,6 +1126,29 @@ if ($is_logged_in) {
                             <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
                         </div>
 
+                        <?php if ($is_hostel): ?>
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
+                            </div>
+                        </div>
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                <input type="time" class="epass-input" name="return_time" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
+                                <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+
                         <label class="stu-emergency-toggle">
                             <input type="checkbox" name="emergency" id="emergencyCheck">
                             <span class="stu-emergency-box"><i data-lucide="triangle-alert"></i> This is an Emergency Request</span>
@@ -1103,6 +1205,24 @@ if ($is_logged_in) {
                                 <span class="stu-detail-k"><i data-lucide="clock-3"></i> Out Time</span>
                                 <span class="stu-detail-v"><?= htmlspecialchars(safe_date('h:i A', $request['out_time'] ?? '')) ?></span>
                             </div>
+                            <?php if ($is_hostel): ?>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="bed-double"></i> Room No.</span>
+                                <span class="stu-detail-v"><?= htmlspecialchars($request['room_no'] ?? '') ?></span>
+                            </div>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="map-pin"></i> Address</span>
+                                <span class="stu-detail-v"><?= htmlspecialchars($request['address'] ?? '') ?></span>
+                            </div>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="calendar-days"></i> Return Date</span>
+                                <span class="stu-detail-v"><?= htmlspecialchars(safe_date('d M, Y', $request['return_date'] ?? '')) ?></span>
+                            </div>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="clock-3"></i> Return Time</span>
+                                <span class="stu-detail-v"><?= htmlspecialchars(safe_date('h:i A', $request['return_time'] ?? '')) ?></span>
+                            </div>
+                            <?php endif; ?>
                             <?php if(!empty($request['is_emergency'])): ?>
                             <div class="stu-detail-row">
                                 <span class="stu-detail-k"><i data-lucide="triangle-alert"></i> Priority</span>

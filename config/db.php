@@ -227,4 +227,33 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
         }
     }
 }
+
+if (!function_exists('epassUnionSubquery')) {
+    function epassUnionSubquery(): string {
+        $common = "id, reg_no, cls_id, student_name, stu_gender, stu_hostel, department, course, current_year, current_sem, "
+                . "student_father_no, mother_no, changed_number, purpose, out_date, out_time, "
+                . "warden_status, warden_remark, warden_action_date, "
+                . "advisor_status, advisor_remark, advisor_action_date, "
+                . "hod_status, hod_remark, hod_action_date, "
+                . "principal_status, principal_action_date, "
+                . "rejected_by, rejected_reason, applied_at, cancel_status, cancel_reason, "
+                . "advisor_student_cancellation_response, final_verified_status, out_going_time";
+        return "(SELECT $common, NULL AS room_no, NULL AS address, NULL AS return_date, NULL AS return_time, 0 AS return_status, 'erp_epass_requests' AS req_table FROM erp_epass_requests "
+             . "UNION ALL "
+             . "SELECT $common, room_no, address, return_date, return_time, return_status, 'epass_hostel_requests' AS req_table FROM epass_hostel_requests)";
+    }
+
+    function epassResolveTable(?string $table): string {
+        return $table === 'epass_hostel_requests' ? 'epass_hostel_requests' : 'erp_epass_requests';
+    }
+
+    function epassSplitCompositeId($raw): array {
+        $str = (string)$raw;
+        if (strpos($str, ':') !== false) {
+            [$tbl, $id] = explode(':', $str, 2);
+            return [epassResolveTable($tbl), (int)$id];
+        }
+        return ['erp_epass_requests', (int)$str];
+    }
+}
 ?>

@@ -74,11 +74,11 @@ if ($action === 'export') {
     $today = date('Y-m-d');
 
     $stmt = $conn->prepare("
-        SELECT r.id, r.reg_no, r.student_name, r.stu_gender, r.stu_hostel, r.department, r.course,
+        SELECT r.id, r.req_table, r.reg_no, r.student_name, r.stu_gender, r.stu_hostel, r.department, r.course,
                r.current_year, r.current_sem, r.purpose, r.out_date, r.out_time,
                r.student_father_no, r.mother_no, r.final_verified_status, r.out_going_time,
                s.stu_img
-        FROM erp_epass_requests r
+        FROM " . epassUnionSubquery() . " r
         LEFT JOIN erp_student s ON s.stu_regno = r.reg_no
         WHERE r.principal_status = 1 AND r.cancel_status = 0
           AND (
@@ -96,6 +96,7 @@ if ($action === 'export') {
         $out_ts = strtotime($r['out_date'] . ' ' . $r['out_time']);
         $passes[] = [
             "id"              => (int)$r['id'],
+            "req_table"       => $r['req_table'],
             "reg_no"          => (string)$r['reg_no'],
             "student_name"    => $r['student_name'],
             "gender"          => $r['stu_gender'],
@@ -140,30 +141,32 @@ if ($action === 'sync') {
         respond(400, ["status" => "error", "message" => "Invalid body."]);
     }
 
-    $upd = $conn->prepare("
-        UPDATE erp_epass_requests
-        SET final_verified_status = ?, out_going_time = ?
-        WHERE id = ? AND reg_no = ? AND principal_status = 1 AND cancel_status = 0
-          AND final_verified_status = 0
-    ");
-    $chk = $conn->prepare("SELECT final_verified_status, cancel_status FROM erp_epass_requests WHERE id = ? AND reg_no = ?");
+    $upds = [
+        'erp_epass_requests' => $conn->prepare("UPDATE erp_epass_requests SET final_verified_status = ?, out_going_time = ? WHERE id = ? AND reg_no = ? AND principal_status = 1 AND cancel_status = 0 AND final_verified_status = 0"),
+        'epass_hostel_requests' => $conn->prepare("UPDATE epass_hostel_requests SET final_verified_status = ?, out_going_time = ? WHERE id = ? AND reg_no = ? AND principal_status = 1 AND cancel_status = 0 AND final_verified_status = 0"),
+    ];
+    $chks = [
+        'erp_epass_requests' => $conn->prepare("SELECT final_verified_status, cancel_status FROM erp_epass_requests WHERE id = ? AND reg_no = ?"),
+        'epass_hostel_requests' => $conn->prepare("SELECT final_verified_status, cancel_status FROM epass_hostel_requests WHERE id = ? AND reg_no = ?"),
+    ];
 
     $results = [];
     foreach ($items as $it) {
         $id     = (int)($it['id'] ?? 0);
         $reg_no = (string)($it['reg_no'] ?? '');
+        $tbl    = epassResolveTable($it['req_table'] ?? null);
         $ts     = strtotime((string)($it['verified_at'] ?? ''));
         if (!$id || $reg_no === '' || !$ts || $ts > time() + 300) {
             $results[] = ["id" => $id, "result" => "invalid"];
             continue;
         }
-        $upd->execute([OFFLINE_VERIFIED_STATUS, date('Y-m-d H:i:s', $ts), $id, $reg_no]);
-        if ($upd->rowCount() > 0) {
+        $upds[$tbl]->execute([OFFLINE_VERIFIED_STATUS, date('Y-m-d H:i:s', $ts), $id, $reg_no]);
+        if ($upds[$tbl]->rowCount() > 0) {
             $results[] = ["id" => $id, "result" => "synced"];
             continue;
         }
-        $chk->execute([$id, $reg_no]);
-        $row = $chk->fetch(PDO::FETCH_ASSOC);
+        $chks[$tbl]->execute([$id, $reg_no]);
+        $row = $chks[$tbl]->fetch(PDO::FETCH_ASSOC);
         if (!$row)                                  $res = "not_found";
         elseif ((int)$row['cancel_status'] !== 0)   $res = "cancelled";
         elseif ((int)$row['final_verified_status'] > 0) $res = "already_verified";

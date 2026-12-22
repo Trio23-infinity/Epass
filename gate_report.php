@@ -105,7 +105,7 @@ if (isset($_GET['ajax_poll'])) {
                     SUM(CASE WHEN final_verified_status = 0 AND principal_status = 1 THEN 1 ELSE 0 END) as pending,
                     MAX(id) as max_id,
                     MD5(GROUP_CONCAT(CONCAT(id, ':', final_verified_status) ORDER BY id ASC)) as status_hash
-             FROM erp_epass_requests
+             FROM " . epassUnionSubquery() . " AS r
              WHERE ((out_going_time >= ? AND out_going_time <= ?) OR (applied_at >= ? AND applied_at <= ?))";
     $pp = [$f_s, $t_e, $f_s, $t_e];
     if ($filter_dept === 'H&S') {
@@ -138,7 +138,8 @@ if (isset($_GET['ajax_poll'])) {
 $f_start = $from_date . ' 00:00:00';
 $t_end   = $to_date   . ' 23:59:59';
 
-$query  = "SELECT * FROM erp_epass_requests
+$unionSql = epassUnionSubquery();
+$query  = "SELECT * FROM $unionSql AS r
            WHERE ( (out_going_time >= ? AND out_going_time <= ?)
                 OR (applied_at    >= ? AND applied_at    <= ?) )";
 $params = [$f_start, $t_end, $f_start, $t_end];
