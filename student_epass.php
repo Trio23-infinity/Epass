@@ -1535,16 +1535,38 @@ const totalDuration = 3600000;
 
 function updatePassTimer() {
     const now = new Date().getTime();
-    const distance = expiryTimestamp - now;
+    const countdownEl = document.getElementById("passCountdown");
+    const labelEl = document.querySelector(".timer-label");
+    const circleEl = document.getElementById("progressCircle");
+    const circumference = 2 * Math.PI * 45;
 
+    if (now < startTimestamp) {
+        const waitDist = startTimestamp - now;
+        const days = Math.floor(waitDist / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((waitDist % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((waitDist % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((waitDist % (1000 * 60)) / 1000);
+        const hDisplay = hours.toString().padStart(2, '0');
+        const mDisplay = minutes.toString().padStart(2, '0');
+        const sDisplay = seconds.toString().padStart(2, '0');
+
+        if (labelEl) labelEl.textContent = "STARTS IN";
+        if (countdownEl) {
+            countdownEl.textContent = days > 0 ? `${days}d ${hDisplay}h ${mDisplay}m` : `${hDisplay}:${mDisplay}:${sDisplay}`;
+        }
+        if (circleEl) circleEl.style.strokeDashoffset = "0";
+        return;
+    }
+
+    const distance = expiryTimestamp - now;
     if (distance < 0) {
-        document.getElementById("passCountdown").innerHTML = "EXPIRED";
-        document.getElementById("progressCircle").style.strokeDashoffset = "283";
+        if (countdownEl) countdownEl.innerHTML = "EXPIRED";
+        if (circleEl) circleEl.style.strokeDashoffset = "283";
         location.reload();
         return;
     }
 
-    const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const hours = Math.floor(distance / (1000 * 60 * 60));
     const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
     const seconds = Math.floor((distance % (1000 * 60)) / 1000);
 
@@ -1552,10 +1574,10 @@ function updatePassTimer() {
     const mDisplay = minutes.toString().padStart(2, '0');
     const sDisplay = seconds.toString().padStart(2, '0');
 
-    document.getElementById("passCountdown").innerHTML = `${hDisplay}:${mDisplay}:${sDisplay}`;
-    const circumference = 2 * Math.PI * 45;
-    const offset = circumference - (distance / totalDuration) * circumference;
-    document.getElementById("progressCircle").style.strokeDashoffset = offset;
+    if (labelEl) labelEl.textContent = "VALID FOR (1 HR)";
+    if (countdownEl) countdownEl.innerHTML = `${hDisplay}:${mDisplay}:${sDisplay}`;
+    const offset = circumference - Math.min(1, distance / totalDuration) * circumference;
+    if (circleEl) circleEl.style.strokeDashoffset = offset;
 }
 
 updatePassTimer();
