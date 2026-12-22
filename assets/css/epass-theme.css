@@ -1,0 +1,729 @@
+@font-face {
+    font-family: 'Manrope';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/manrope-latin.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Manrope';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/manrope-latin-600.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Manrope';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/manrope-latin-700.woff2') format('woff2');
+}
+
+:root {
+    --primary: #801553;
+    --primary-hover: #681042;
+    --primary-dark: #530D39;
+    --primary-light: #FCE7F3;
+
+    --secondary: #72267D;
+    --purple-dark: #602275;
+
+    --background: #F5F1F7;
+    --background-soft: #F8F5FA;
+
+    --surface: #FFFFFF;
+    --surface-hover: #FCF7FB;
+
+    --text-primary: #321B3B;
+    --text-heading: #3D103E;
+    --text-secondary: #706477;
+    --text-muted: #817587;
+
+    --border: #E5DDE7;
+    --border-focus: #801553;
+
+    --success: #15803D;
+    --success-bg: #DCFCE7;
+
+    --warning: #B45309;
+    --warning-bg: #FEF3C7;
+
+    --danger: #DC2626;
+    --danger-bg: #FEE2E2;
+
+    --waiting: #60646C;
+    --waiting-bg: #F1F1F4;
+
+    --selected-row: #FCEAF5;
+    --table-header: #F5EFF7;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+
+    --shadow-sm: 0 2px 5px rgba(50, 27, 59, 0.04);
+    --shadow-md: 0 6px 20px rgba(50, 27, 59, 0.07);
+
+    --transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Manrope', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: var(--background);
+    background-image:
+        radial-gradient(circle at 12% 14%, rgba(128, 21, 83, 0.055) 0%, transparent 45%),
+        radial-gradient(circle at 88% 82%, rgba(114, 38, 125, 0.05) 0%, transparent 48%);
+    isolation: isolate;
+    overflow-x: hidden;
+    animation: epassPageIn 260ms var(--ease-smooth) both;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: url("../images/epass-logo.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: clamp(320px, 42vw, 650px);
+    opacity: 0.035;
+    pointer-events: none;
+    z-index: -1;
+}
+
+@media (max-width: 768px) {
+    body {
+        font-size: 14px;
+    }
+    body::before {
+        background-size: 75vw;
+        opacity: 0.03;
+    }
+}
+
+@media print {
+    body::before {
+        display: none !important;
+    }
+    body {
+        background: #ffffff !important;
+    }
+}
+
+/* ================= NAVBAR ================= */
+.epass-navbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+}
+
+.epass-navbar-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.epass-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    color: var(--text-heading);
+    min-width: 0;
+}
+
+.epass-brand-logo {
+    width: 48px;
+    height: auto;
+    object-fit: contain;
+    flex-shrink: 0;
+    transition: transform var(--transition);
+}
+
+.epass-brand:hover .epass-brand-logo {
+    transform: scale(1.03);
+}
+
+.epass-brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    min-width: 0;
+}
+
+.epass-brand-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-heading);
+    letter-spacing: -0.01em;
+}
+
+.epass-brand-sub {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.epass-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .epass-navbar-inner {
+        padding: 10px 14px;
+    }
+    .epass-brand-logo {
+        width: 38px;
+    }
+    .epass-brand-title {
+        font-size: 16px;
+    }
+    .epass-brand-sub {
+        font-size: 11.5px;
+    }
+}
+
+/* ================= MAIN CONTAINER & HEADINGS ================= */
+.epass-container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+}
+
+.epass-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.epass-page-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.epass-heading-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
+    background: var(--primary-light);
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.epass-heading-icon svg {
+    width: 26px;
+    height: 26px;
+}
+
+.epass-page-title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-heading);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.epass-page-subtitle {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+    .epass-container {
+        padding: 16px 14px 36px;
+    }
+    .epass-page-title {
+        font-size: 22px;
+    }
+    .epass-heading-icon {
+        width: 38px;
+        height: 38px;
+    }
+    .epass-heading-icon svg {
+        width: 22px;
+        height: 22px;
+    }
+}
+
+/* ================= CARDS & SURFACES ================= */
+.epass-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 22px;
+    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+}
+
+.epass-card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.epass-card-title {
+    margin: 0 0 14px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-heading);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ================= BUTTONS ================= */
+.epass-btn,
+.btn-epass {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 170ms ease, background 170ms ease, border-color 170ms ease, box-shadow 170ms ease, color 170ms ease;
+    white-space: nowrap;
+}
+
+.epass-btn svg,
+.btn-epass svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    transition: transform 180ms ease;
+}
+
+.epass-btn:hover:not(:disabled),
+.btn-epass:hover:not(:disabled) {
+    transform: translateY(-2px);
+}
+
+.epass-btn:active:not(:disabled),
+.btn-epass:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.epass-btn:disabled,
+.btn-epass:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.epass-btn-primary {
+    background: linear-gradient(135deg, #801553, #91145F);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(128, 21, 83, 0.22);
+}
+
+.epass-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #681042, #801553);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(128, 21, 83, 0.28);
+}
+
+.epass-btn-secondary {
+    background: var(--surface);
+    color: var(--primary);
+    border-color: var(--border);
+}
+
+.epass-btn-secondary:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--primary);
+    color: var(--primary-hover);
+}
+
+.epass-btn-success {
+    background: var(--success);
+    color: #ffffff;
+}
+
+.epass-btn-success:hover:not(:disabled) {
+    background: #166534;
+    color: #ffffff;
+}
+
+.epass-btn-danger {
+    background: var(--surface);
+    color: var(--danger);
+    border-color: rgba(220, 38, 38, 0.35);
+}
+
+.epass-btn-danger:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.epass-btn-danger-solid {
+    background: var(--danger);
+    color: #ffffff;
+}
+
+.epass-btn-danger-solid:hover:not(:disabled) {
+    background: #b91c1c;
+    color: #ffffff;
+}
+
+.epass-btn-sm {
+    min-height: 36px;
+    padding: 7px 13px;
+    font-size: 13.5px;
+    border-radius: 8px;
+}
+
+/* ================= ICON MICRO-ANIMATIONS ================= */
+.epass-btn-login:hover svg { transform: translateX(3px); }
+.epass-btn-logout:hover svg { transform: translateX(2px); }
+.epass-btn-download:hover svg { transform: translateY(3px); }
+.epass-phone-link:hover svg { transform: rotate(-12deg); }
+.epass-profile-trigger:hover svg { transform: scale(1.05); }
+.epass-sync-btn.is-syncing svg { animation: epassSpin 900ms linear infinite; }
+
+/* ================= TABS WITH SLIDING INDICATOR ================= */
+.epass-tabs {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 6px 8px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.epass-tabs::-webkit-scrollbar { display: none; }
+
+.epass-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    min-height: 42px;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 180ms ease, transform 150ms ease, background 180ms ease;
+    z-index: 1;
+}
+
+.epass-tab svg {
+    width: 18px;
+    height: 18px;
+    transition: transform 220ms var(--ease-smooth), color 180ms ease;
+}
+
+.epass-tab:hover {
+    color: var(--primary);
+    background: var(--surface-hover);
+}
+
+.epass-tab:hover svg {
+    transform: translateY(-2px);
+}
+
+.epass-tab:active {
+    transform: scale(0.96);
+}
+
+.epass-tab.active {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.epass-tab.active svg {
+    color: var(--primary);
+    transform: scale(1.06);
+}
+
+.epass-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--background);
+    color: var(--text-secondary);
+}
+
+.epass-tab.active .epass-tab-badge {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.epass-tab-indicator {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--primary);
+    transition: transform 250ms var(--ease-smooth), width 250ms var(--ease-smooth);
+    pointer-events: none;
+}
+
+.epass-tab-panel {
+    animation: epassTabPanelIn 180ms var(--ease-smooth) both;
+}
+
+/* ================= INPUTS & SEARCH ================= */
+.epass-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.epass-input-icon {
+    position: absolute;
+    left: 13px;
+    color: var(--text-muted);
+    display: inline-flex;
+    pointer-events: none;
+    transition: color var(--transition);
+}
+
+.epass-input-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+.epass-input,
+.epass-select,
+.epass-textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 15px;
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.epass-input-wrap .epass-input {
+    padding-left: 40px;
+}
+
+.epass-input:focus,
+.epass-select:focus,
+.epass-textarea:focus {
+    outline: none;
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 3px rgba(128, 21, 83, 0.12);
+}
+
+.epass-input-wrap:focus-within .epass-input-icon {
+    color: var(--primary);
+}
+
+@media (max-width: 768px) {
+    .epass-input,
+    .epass-select,
+    .epass-textarea {
+        font-size: 16px;
+    }
+}
+
+/* ================= TABLES & INITIALS ================= */
+.epass-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+
+.epass-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+
+.epass-table thead th {
+    background: var(--table-header);
+    color: var(--text-heading);
+    font-weight: 700;
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.epass-table tbody td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.epass-table tbody tr {
+    transition: background-color 150ms ease;
+}
+
+.epass-table tbody tr:hover {
+    background: var(--surface-hover);
+}
+
+.epass-table tbody tr.is-selected,
+.epass-table tbody tr.selected {
+    background: var(--selected-row);
+}
+
+.epass-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* ================= STATUS BADGES ================= */
+.epass-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.epass-badge svg {
+    width: 14px;
+    height: 14px;
+}
+
+.epass-badge-success { background: var(--success-bg); color: var(--success); }
+.epass-badge-warning { background: var(--warning-bg); color: var(--warning); }
+.epass-badge-danger  { background: var(--danger-bg); color: var(--danger); }
+.epass-badge-waiting { background: var(--waiting-bg); color: var(--waiting); }
+.epass-badge-primary { background: var(--primary-light); color: var(--primary); }
+
+/* ================= FOOTER ================= */
+.epass-footer {
+    background: var(--primary);
+    color: #ffffff;
+    text-align: center;
+    padding: 14px 20px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* ================= MODALS ================= */
+.epass-modal-backdrop {
+    animation: epassFadeIn 180ms ease both;
+}
+
+.epass-modal-dialog {
+    animation: epassModalIn 200ms var(--ease-smooth) both;
+}
+
+/* ================= KEYFRAMES ================= */
+@keyframes epassPageIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes epassTabPanelIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes epassFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes epassModalIn {
+    from { opacity: 0; transform: scale(0.97) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes epassSpin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes epassPendingPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(180, 83, 9, 0.28); }
+    50% { box-shadow: 0 0 0 6px rgba(180, 83, 9, 0); }
+}
+
+.epass-pending-pulse {
+    animation: epassPendingPulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

@@ -1,0 +1,1250 @@
+<?php
+ini_set('session.gc_maxlifetime', 86400);
+ini_set('session.cookie_lifetime', 86400);
+session_set_cookie_params(86400);
+session_start();
+require_once "config/db.php";
+date_default_timezone_set("Asia/Kolkata");
+
+function getStudentDept($student) {
+    $regno = $student['stu_regno'] ?? '';
+    if (strlen($regno) >= 9) {
+        $branchCode = substr($regno, 6, 3);
+        $mapping = [
+            '243' => 'AI&DS',
+            '104' => 'CSE',
+            '105' => 'EEE',
+            '106' => 'ECE',
+            '114' => 'MECH',
+            '103' => 'CIVIL',
+            '631' => 'MBA',
+            '405' => 'M.E. Computer Engineering',
+            '401' => 'M.E. Applied Electronic Engineering',
+            '411' => 'M.E. Power System and Engineering'
+        ];
+        if (isset($mapping[$branchCode])) {
+            return $mapping[$branchCode];
+        }
+    }
+    return !empty($student['stu_dept']) ? $student['stu_dept'] : 'Unknown';
+}
+
+function safe_date($format, $time_str) {
+    if (empty($time_str)) return '';
+    $ts = is_numeric($time_str) ? $time_str : strtotime($time_str);
+    return $ts !== false ? date($format, $ts) : '';
+}
+
+/* ================= AJAX HANDLER ================= */
+if (isset($_GET['ajax_action'])) {
+    header('Content-Type: application/json');
+    if ($_GET['ajax_action'] === 'check_updates' && isset($_SESSION['student_regno'])) {
+        try {
+            $regno = $_SESSION['student_regno'];
+            $q = $conn->prepare("SELECT * FROM erp_epass_requests WHERE reg_no = ? ORDER BY id DESC LIMIT 1");
+            $q->execute([$regno]);
+            $request = $q->fetch(PDO::FETCH_ASSOC);
+
+            $status_hash = '';
+            $status_html = '';
+
+            if ($request) {
+                $expiry_time = strtotime($request['out_date'] . ' ' . $request['out_time']) + 3600;
+                $is_expired = ($request['principal_status'] == 1 && time() > $expiry_time) ? 1 : 0;
+                $status_hash = $request['warden_status'].'_'.$request['advisor_status'].'_'.$request['hod_status'].'_'.$request['principal_status'].'_'.$request['cancel_status'].'_'.($request['final_verified_status'] ?? 0).'_'.$is_expired;
+                
+                // Helper variables for HTML generation
+                $is_hostel = ($request['stu_hostel'] == 'Yes');
+                $rejected = ($request['warden_status'] == -1 || $request['advisor_status'] == -1 || $request['hod_status'] == -1 || $request['principal_status'] == -1);
+                $active = ($request['cancel_status'] == 0 && ($request['final_verified_status'] ?? 0) == 0 && !$is_expired);
+                
+                ob_start(); ?>
+                <?php if($rejected){
+                    $rej_by = "Staff"; $rej_reason = "Rejected";
+                    if($request['warden_status'] == -1) { $rej_by = "Warden"; $rej_reason = $request['rejected_reason']; }
+                    elseif($request['advisor_status'] == -1) { $rej_by = "Advisor"; $rej_reason = $request['rejected_reason']; }
+                    elseif($request['hod_status'] == -1) { $rej_by = "HOD"; $rej_reason = $request['rejected_reason']; }
+                    elseif($request['principal_status'] == -1) { $rej_by = "Principal"; $rej_reason = $request['rejected_reason']; }
+                ?>
+                <div class="stu-reject-banner">
+                    <div class="stu-reject-title"><i data-lucide="circle-x"></i> Rejected by: <?= htmlspecialchars($rej_by) ?></div>
+                    <div class="stu-reject-reason"><strong>Reason:</strong> <?= htmlspecialchars($rej_reason ?? '') ?></div>
+                </div>
+                <?php } ?>
+
+                <?php if(!$active || $rejected){ ?>
+                <div class="epass-card">
+                    <h2 class="epass-card-title"><i data-lucide="square-pen"></i> Apply for E-Pass</h2>
+                    <form method="POST" onsubmit="return validateApplication()">
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
+                                <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
+                                <input type="time" class="epass-input" name="time" required>
+                            </div>
+                        </div>
+                        <div class="stu-field">
+                            <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
+                            <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
+                                <option value="" disabled selected>Select Reason</option>
+                                <option value="Semester Study Holiday">Semester Study Holiday</option>
+                                <option value="Sem Leave">Sem Leave</option>
+                                <option value="Sick">Sick</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="stu-field" id="otherPurposeGroup" style="display: none;">
+                            <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
+                            <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
+                        </div>
+                        <label class="stu-emergency-toggle">
+                            <input type="checkbox" name="emergency" id="emergencyCheck">
+                            <span class="stu-emergency-box"><i data-lucide="triangle-alert"></i> This is an Emergency Request</span>
+                        </label>
+                        <button type="submit" name="apply" class="epass-btn epass-btn-primary stu-submit-btn"><i data-lucide="square-pen"></i> Submit E-Pass Request</button>
+                    </form>
+                </div>
+                <?php } else { ?>
+                <div class="stu-two-col">
+                    <div class="epass-card">
+                        <h3 class="epass-card-title"><i data-lucide="file-text"></i> Current Request</h3>
+                        <div class="stu-detail-list">
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="briefcase-business"></i> Reason</span><span class="stu-detail-v"><?= htmlspecialchars($request['purpose'] ?? '') ?></span></div>
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="calendar-days"></i> Out Date</span><span class="stu-detail-v"><?= htmlspecialchars($request['out_date'] ?? '') ?></span></div>
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="clock-3"></i> Out Time</span><span class="stu-detail-v"><?= htmlspecialchars($request['out_time'] ?? '') ?></span></div>
+                        </div>
+                        <?php if($request['principal_status'] != 1): ?>
+                        <form method="POST" id="cancelPendingForm" style="margin-top: 20px;">
+                            <input type="hidden" name="cancel" value="1">
+                            <input type="hidden" name="cancel_reason" id="actualCancelReason" value="Cancelled by Student">
+                            <button type="button" onclick="document.getElementById('confirmCancelModal').style.display='flex';" class="epass-btn epass-btn-danger" style="width: 100%;">
+                                <i data-lucide="ban"></i> Cancel Request
+                            </button>
+                        </form>
+                        <?php endif; ?>
+                    </div>
+                    <div class="epass-card">
+                        <h3 class="epass-card-title"><i data-lucide="network"></i> Approval Timeline</h3>
+                        <div class="stu-timeline">
+                            <div class="stu-tl-item is-done">
+                                <div class="stu-tl-dot"><i data-lucide="check"></i></div>
+                                <div class="stu-tl-body"><div class="stu-tl-name">Submitted</div><span class="epass-badge epass-badge-success"><i data-lucide="circle-check"></i> Completed</span></div>
+                            </div>
+                            <?php if($is_hostel){
+                                $w_done = ($request['warden_status'] == 1); $w_rej = ($request['warden_status'] == -1); $w_pend = ($request['warden_status'] == 0);
+                            ?>
+                            <div class="stu-tl-item <?= $w_done?'is-done':($w_rej?'is-rej':($w_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $w_done?'check':($w_rej?'x':($w_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body"><div class="stu-tl-name">Warden</div><span class="epass-badge <?= $w_done?'epass-badge-success':($w_rej?'epass-badge-danger':($w_pend?'epass-badge-warning':'epass-badge-waiting')) ?>"><?= $w_done?'Approved':($w_rej?'Rejected':($w_pend?'Pending':'Waiting')) ?></span></div>
+                            </div>
+                            <?php }
+                            $a_done = ($request['advisor_status'] == 1); $a_rej = ($request['advisor_status'] == -1); $a_pend = ($request['advisor_status'] == 0 && (!$is_hostel || $request['warden_status'] == 1));
+                            ?>
+                            <div class="stu-tl-item <?= $a_done?'is-done':($a_rej?'is-rej':($a_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $a_done?'check':($a_rej?'x':($a_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body"><div class="stu-tl-name">Advisor</div><span class="epass-badge <?= $a_done?'epass-badge-success':($a_rej?'epass-badge-danger':($a_pend?'epass-badge-warning':'epass-badge-waiting')) ?>"><?= $a_done?'Approved':($a_rej?'Rejected':($a_pend?'Pending':'Waiting')) ?></span></div>
+                            </div>
+                            <?php $h_done = ($request['hod_status'] == 1); $h_rej = ($request['hod_status'] == -1); $h_pend = ($request['hod_status'] == 0 && $request['advisor_status'] == 1); ?>
+                            <div class="stu-tl-item <?= $h_done?'is-done':($h_rej?'is-rej':($h_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $h_done?'check':($h_rej?'x':($h_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body"><div class="stu-tl-name">HOD</div><span class="epass-badge <?= $h_done?'epass-badge-success':($h_rej?'epass-badge-danger':($h_pend?'epass-badge-warning':'epass-badge-waiting')) ?>"><?= $h_done?'Approved':($h_rej?'Rejected':($h_pend?'Pending':'Waiting')) ?></span></div>
+                            </div>
+                            <?php $p_done = ($request['principal_status'] == 1); $p_rej = ($request['principal_status'] == -1); $p_pend = ($request['principal_status'] == 0 && $request['hod_status'] == 1); ?>
+                            <div class="stu-tl-item <?= $p_done?'is-done':($p_rej?'is-rej':($p_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $p_done?'check':($p_rej?'x':($p_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body"><div class="stu-tl-name">Principal</div><span class="epass-badge <?= $p_done?'epass-badge-success':($p_rej?'epass-badge-danger':($p_pend?'epass-badge-warning':'epass-badge-waiting')) ?>"><?= $p_done?'Approved':($p_rej?'Rejected':($p_pend?'Pending':'Waiting')) ?></span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php }
+                $status_html = ob_get_clean();
+            } else {
+                $status_hash = 'no_request';
+                ob_start(); ?>
+                <div class="epass-card">
+                    <h2 class="epass-card-title"><i data-lucide="square-pen"></i> Apply for E-Pass</h2>
+                    <form method="POST" onsubmit="return validateApplication()">
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
+                                <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
+                                <input type="time" class="epass-input" name="time" required>
+                            </div>
+                        </div>
+                        <div class="stu-field">
+                            <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
+                            <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
+                                <option value="" disabled selected>Select Reason</option>
+                                <option value="Semester Study Holiday">Semester Study Holiday</option>
+                                <option value="Sem Leave">Sem Leave</option>
+                                <option value="Sick">Sick</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="stu-field" id="otherPurposeGroup" style="display: none;">
+                            <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
+                            <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
+                        </div>
+                        <label class="stu-emergency-toggle">
+                            <input type="checkbox" name="emergency" id="emergencyCheck">
+                            <span class="stu-emergency-box"><i data-lucide="triangle-alert"></i> This is an Emergency Request</span>
+                        </label>
+                        <button type="submit" name="apply" class="epass-btn epass-btn-primary stu-submit-btn"><i data-lucide="square-pen"></i> Submit E-Pass Request</button>
+                    </form>
+                </div>
+                <?php $status_html = ob_get_clean();
+            }
+            echo json_encode(['status_hash' => $status_hash, 'status_html' => $status_html]);
+        } catch (Exception $e) {
+            echo json_encode(['error' => $e->getMessage()]);
+        }
+        exit;
+    }
+    if ($_GET['ajax_action'] === 'keep_alive') {
+        echo json_encode(['status' => 'alive', 'time' => date('Y-m-d H:i:s')]);
+        exit;
+    }
+}
+
+/* ================= LOGOUT LOGIC ================= */
+if (isset($_GET['logout'])) {
+    session_destroy();
+    header("Location: student_epass.php");
+    exit();
+}
+
+$error = "";
+
+/* ================= LOGIN LOGIC ================= */
+$is_logged_in = isset($_SESSION['student_regno']) || isset($_SESSION['user_id']);
+
+if (!$is_logged_in) {
+    header("Location: index.php");
+    exit();
+}
+
+if ($is_logged_in) {
+    $reg_no = $_SESSION['student_regno'] ?? $_SESSION['user_id'];
+    /* ================= FETCH STUDENT ================= */
+    $stmt = $conn->prepare("SELECT * FROM erp_student WHERE (stu_regno = ? OR stu_id = ?) ORDER BY CASE WHEN LOWER(TRIM(COALESCE(stu_status,''))) NOT IN ('discontinued','dropout') THEN 0 ELSE 1 END ASC LIMIT 1");
+    $stmt->execute([$reg_no, $reg_no]);
+    $student = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$student) { session_destroy(); header("Location: student_epass.php"); exit(); }
+    $reg_no = !empty($student['stu_regno']) ? $student['stu_regno'] : $student['stu_id'];
+    $_SESSION['student_regno'] = $reg_no;
+
+    /* ================= SYNC DEPARTMENT ================= */
+    $mapped_dept = getStudentDept($student);
+    if (!empty($mapped_dept)) {
+        $upd = $conn->prepare("UPDATE erp_epass_requests SET department = ? WHERE reg_no = ? AND department != ?");
+        $upd->execute([$mapped_dept, $reg_no, $mapped_dept]);
+    }
+
+    /* ================= FETCH CLASS ================= */
+    $classStmt = $conn->prepare("SELECT * FROM erp_class WHERE cls_id = ?");
+    $classStmt->execute([$student['cls_id']]);
+    $class = $classStmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$class) { die("Class not found."); }
+
+    /* ================= SEM & YEAR ================= */
+    $current_sem = (int)$class['cls_sem'];
+    $current_year = ceil($current_sem / 2);
+    $course = $class['cls_course'];
+    $is_hostel = strtolower($student['stu_hostel'] ?? '') == "yes";
+}
+
+/* ================= APPLY LOGIC (IF LOGGED IN) ================= */
+if($is_logged_in && isset($_POST['apply'])){
+    $date = $_POST['date'];
+    $purpose_type = $_POST['purpose_type'];
+    $purpose_other = $_POST['purpose_other'];
+    $time = $_POST['time'];
+
+    $final_purpose = ($purpose_type === 'Other') ? $purpose_other : $purpose_type;
+
+    if(strtotime($date) < strtotime(date('Y-m-d'))){
+        $_SESSION['msg'] = "Past dates are not allowed!";
+        $_SESSION['type'] = "danger";
+        header("Location: student_epass.php");
+        exit;
+    }
+
+    $is_emergency = isset($_POST['emergency']) ? true : false;
+    if (!$is_hostel && !$is_emergency) {
+        $out_timestamp = strtotime($date . ' ' . $time);
+        $current_timestamp = time();
+        $four_hours_later = $current_timestamp + (4 * 3600);
+        if ($out_timestamp < $four_hours_later) {
+            $applied_time = date('h:i A', $current_timestamp);
+            $required_time = date('h:i A', $out_timestamp - (4 * 3600));
+            $_SESSION['msg'] = "Day scholars cannot apply within 4 hours of departure. You applied at $applied_time. For a $time departure, you should have applied by $required_time.";
+            $_SESSION['type'] = "danger";
+            header("Location: student_epass.php");
+            exit;
+        }
+    }
+
+    if ($is_hostel && !$is_emergency) {
+        $deadline_timestamp = strtotime($date . ' 21:30:00') - (24 * 3600);
+        if (time() > $deadline_timestamp) {
+            $applied_time = date('d M, h:i A');
+            $deadline_str = date('d M, 09:30 PM', $deadline_timestamp);
+            $_SESSION['msg'] = "Hostel students must apply by 9:30 PM of the previous day. You applied at $applied_time. For a departure on ".safe_date('d M', $date).", you should have applied by $deadline_str.";
+            $_SESSION['type'] = "danger";
+            header("Location: student_epass.php");
+            exit;
+        }
+    }
+    
+    $final_purpose = $is_emergency ? "[EMERGENCY] " . $final_purpose : $final_purpose;
+    $f_no = $student['stu_fmobile'] ?? '';
+    $m_no = $student['stu_mmobile'] ?? '';
+    $c_no = $_POST['changed_number'] ?? null;
+
+    $check = $conn->prepare("SELECT * FROM erp_epass_requests WHERE reg_no = ? AND cancel_status = 0 AND principal_status = 0 AND warden_status != -1 AND advisor_status != -1 AND hod_status != -1");
+    $check->execute([$reg_no]);
+
+    if($check->rowCount() > 0){
+        $_SESSION['msg'] = "You already have active request!";
+        $_SESSION['type'] = "danger";
+    } else {
+        $applied_at = date("Y-m-d H:i:s");
+        $stu_gender = $student['stu_gender'] ?? '';
+        $stu_hostel = $student['stu_hostel'] ?? '';
+        $stu_dept = getStudentDept($student);
+        $insert = $conn->prepare("INSERT INTO erp_epass_requests (reg_no, cls_id, student_name, stu_gender, stu_hostel, department, course, current_year, current_sem, purpose, out_date, out_time, student_father_no, mother_no, changed_number, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $insert->execute([$reg_no, $student['cls_id'], $student['stu_fname']." ".$student['stu_lname'], $stu_gender, $stu_hostel, $stu_dept, $course, $current_year, $current_sem, $final_purpose, $date, $time, $f_no, $m_no, $c_no, $applied_at]);
+        $_SESSION['msg'] = "Request Submitted Successfully!";
+        $_SESSION['type'] = "success";
+    }
+    header("Location: student_epass.php");
+    exit();
+}
+
+/* ================= CANCEL LOGIC ================= */
+if($is_logged_in && isset($_POST['cancel'])){
+    $reason = $_POST['cancel_reason'];
+    $update = $conn->prepare("UPDATE erp_epass_requests SET cancel_status = 1, cancel_reason = ? WHERE reg_no = ? AND cancel_status = 0");
+    $update->execute([$reason,$reg_no]);
+    $_SESSION['msg'] = "Request Cancelled!";
+    $_SESSION['type'] = "danger";
+    header("Location: student_epass.php");
+    exit();
+}
+
+/* ================= STATUS TRACKING ================= */
+$request = null;
+$is_expired = false;
+$rejected = false;
+$rejected_by = "";
+$rejected_reason = "";
+$active = false;
+
+if ($is_logged_in) {
+    $stmt = $conn->prepare("SELECT * FROM erp_epass_requests WHERE reg_no = ? ORDER BY id DESC LIMIT 1");
+    $stmt->execute([$reg_no]);
+    $request = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($request && $request['principal_status'] == 1 && $request['cancel_status'] == 0) {
+        $expiry_time = strtotime($request['out_date'] . ' ' . $request['out_time']) + 3600;
+        if (time() > $expiry_time) { $is_expired = true; }
+    }
+
+    if(isset($_POST['dismiss_approval']) && isset($_POST['req_id'])){
+        $_SESSION['dismissed_request_'.$_POST['req_id']] = true;
+        header("Location: student_epass.php");
+        exit();
+    }
+
+    if (isset($_POST['dismiss_approved_pass']) && isset($_POST['req_id'])) {
+        $update = $conn->prepare("UPDATE erp_epass_requests SET cancel_status = 1, cancel_reason = 'User re-applied after approval' WHERE id = ?");
+        $update->execute([$_POST['req_id']]);
+        $_SESSION['msg'] = "Previous E-Pass cancelled. You can apply again.";
+        $_SESSION['type'] = "success";
+        header("Location: student_epass.php");
+        exit();
+    }
+
+    if($request && $request['hod_status'] == 1){
+        $request['advisor_status'] = 1;
+        $request['warden_status'] = 1;
+    }
+
+    if($request){
+        if($request['warden_status']==-1){ $rejected=true; $rejected_by="Warden"; }
+        elseif($request['advisor_status']==-1){ $rejected=true; $rejected_by="Advisor"; }
+        elseif($request['hod_status']==-1){ $rejected=true; $rejected_by="HOD"; }
+        elseif($request['principal_status']==-1){ $rejected=true; $rejected_by="Principal"; }
+        $rejected_reason = $request['rejected_reason'] ?? '';
+    }
+
+    if($request && $request['cancel_status']==0 && !$is_expired && ($request['final_verified_status'] ?? 0) == 0){
+        if(!isset($_SESSION['dismissed_request_'.$request['id']])){ $active=true; }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student E-Pass Portal â€” Grace E-Pass</title>
+    <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
+    <link rel="stylesheet" href="assets/css/epass-theme.css">
+    <style>
+        .stu-shell { min-height: 100vh; display: flex; flex-direction: column; }
+        .stu-main { flex: 1; }
+        .stu-greeting-bar {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 18px 22px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            box-shadow: var(--shadow-sm);
+        }
+        .stu-profile-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+        .stu-photo {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--primary);
+            background: var(--primary-light);
+            flex-shrink: 0;
+        }
+        .stu-greet-name {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+        .stu-greet-meta {
+            margin: 3px 0 0;
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .stu-greet-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .stu-greet-meta svg { width: 15px; height: 15px; color: var(--primary); }
+
+        .stu-two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+        @media (max-width: 900px) {
+            .stu-two-col { grid-template-columns: 1fr; }
+        }
+
+        .stu-detail-list { display: flex; flex-direction: column; }
+        .stu-detail-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .stu-detail-row:last-child { border-bottom: 0; }
+        .stu-detail-k {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+        .stu-detail-k svg { width: 16px; height: 16px; color: var(--primary); }
+        .stu-detail-v {
+            font-size: 14.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+            text-align: right;
+        }
+
+        .stu-timeline {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            padding-left: 6px;
+        }
+        .stu-timeline::before {
+            content: "";
+            position: absolute;
+            left: 21px;
+            top: 18px;
+            bottom: 18px;
+            width: 2px;
+            background: var(--border);
+        }
+        .stu-tl-item {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            z-index: 1;
+        }
+        .stu-tl-dot {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: var(--waiting-bg);
+            color: var(--waiting);
+            border: 2px solid var(--border);
+        }
+        .stu-tl-dot svg { width: 16px; height: 16px; }
+        .stu-tl-item.is-done .stu-tl-dot {
+            background: var(--success);
+            color: #ffffff;
+            border-color: var(--success);
+        }
+        .stu-tl-item.is-pend .stu-tl-dot {
+            background: var(--warning-bg);
+            color: var(--warning);
+            border-color: var(--warning);
+            animation: epassPendingPulse 2.2s ease-in-out infinite;
+        }
+        .stu-tl-item.is-rej .stu-tl-dot {
+            background: var(--danger);
+            color: #ffffff;
+            border-color: var(--danger);
+        }
+        .stu-tl-body {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            background: var(--background-soft);
+            border: 1px solid var(--border);
+        }
+        .stu-tl-name {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+
+        .stu-form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        @media (max-width: 640px) {
+            .stu-form-grid { grid-template-columns: 1fr; }
+        }
+        .stu-field { margin-bottom: 16px; }
+        .stu-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-heading);
+            margin-bottom: 7px;
+        }
+        .stu-label svg { width: 16px; height: 16px; color: var(--primary); }
+
+        .stu-emergency-toggle {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            background: var(--background-soft);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            margin-bottom: 18px;
+            transition: border-color var(--transition), background var(--transition);
+        }
+        .stu-emergency-toggle:hover { border-color: var(--primary); background: var(--surface-hover); }
+        .stu-emergency-toggle input { width: 18px; height: 18px; accent-color: var(--danger); cursor: pointer; }
+        .stu-emergency-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--danger);
+        }
+        .stu-emergency-box svg { width: 18px; height: 18px; }
+
+        .stu-parent-box {
+            background: var(--background-soft);
+            border: 1px dashed var(--border);
+            border-radius: var(--radius-md);
+            padding: 18px;
+            margin-bottom: 20px;
+        }
+        .stu-submit-btn { width: 100%; }
+
+        .stu-alert {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 13px 16px;
+            border-radius: var(--radius-md);
+            margin-bottom: 16px;
+            font-size: 14px;
+            font-weight: 600;
+            border: 1px solid transparent;
+        }
+        .stu-alert.success { background: var(--success-bg); color: var(--success); border-color: rgba(21,128,61,0.25); }
+        .stu-alert.danger { background: var(--danger-bg); color: var(--danger); border-color: rgba(220,38,38,0.25); }
+        .stu-alert.warning { background: var(--warning-bg); color: var(--warning); border-color: rgba(180,83,9,0.25); }
+        .stu-alert svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+        .stu-reject-banner {
+            background: var(--danger-bg);
+            border: 1px solid rgba(220, 38, 38, 0.25);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 18px;
+            color: var(--danger);
+        }
+        .stu-reject-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .stu-reject-title svg { width: 18px; height: 18px; }
+        .stu-reject-reason { font-size: 14px; color: #991b1b; }
+
+        .pass-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            background: rgba(50, 27, 59, 0.52);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .pass-card {
+            width: 100%;
+            max-width: 420px;
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-md);
+            overflow: hidden;
+            animation: epassModalIn 220ms var(--ease-smooth) both;
+        }
+        .pass-header {
+            background: linear-gradient(135deg, #801553, #91145F);
+            color: #ffffff;
+            padding: 22px 24px;
+            text-align: center;
+        }
+        .pass-header-logo {
+            width: 54px;
+            height: auto;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+        .pass-header h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+        .pass-header p { margin: 0; font-size: 13px; opacity: 0.9; }
+        .pass-body { padding: 22px 24px; text-align: center; }
+        .timer-wrapper {
+            position: relative;
+            width: 138px;
+            height: 138px;
+            margin: 0 auto 18px;
+        }
+        .timer-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .circle-bg { fill: none; stroke: var(--border); stroke-width: 7; }
+        .circle-progress {
+            fill: none;
+            stroke: var(--primary);
+            stroke-width: 7;
+            stroke-linecap: round;
+            stroke-dasharray: 283;
+            transition: stroke-dashoffset 0.5s ease;
+        }
+        .timer-content {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .timer-digits { font-size: 20px; font-weight: 700; color: var(--text-heading); }
+        .timer-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+        .pass-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+            text-align: left;
+        }
+        .info-box, .expiry-full {
+            background: var(--background-soft);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+        }
+        .expiry-full { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+        .info-box label, .expiry-full label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .info-box span, .expiry-full span {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+        .safe-quote {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-style: italic;
+            margin: 8px 0 16px;
+        }
+
+        .epass-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            background: rgba(50, 27, 59, 0.48);
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .epass-modal-card {
+            width: 100%;
+            max-width: 390px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 26px 24px;
+            text-align: center;
+            box-shadow: var(--shadow-md);
+            animation: epassModalIn 200ms var(--ease-smooth) both;
+        }
+        .epass-modal-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: var(--danger-bg);
+            color: var(--danger);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+        }
+        .epass-modal-icon svg { width: 26px; height: 26px; }
+    </style>
+</head>
+<body>
+<div class="stu-shell">
+    <header class="epass-navbar">
+        <div class="epass-navbar-inner">
+            <a href="student_epass.php" class="epass-brand">
+                <img src="assets/images/epass-logo.png" alt="Grace E-Pass Logo" class="epass-brand-logo">
+                <span class="epass-brand-text">
+                    <span class="epass-brand-title">Grace E-Pass</span>
+                    <span class="epass-brand-sub">Grace College of Engineering</span>
+                </span>
+            </a>
+            <div class="epass-nav-actions">
+                <span class="epass-badge epass-badge-primary epass-profile-trigger">
+                    <i data-lucide="graduation-cap"></i>
+                    <?= htmlspecialchars($student['stu_regno']) ?>
+                </span>
+                <a href="?logout=1" class="epass-btn epass-btn-danger epass-btn-sm epass-btn-logout">
+                    <i data-lucide="log-out"></i>
+                    <span>Logout</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="stu-main epass-container">
+        <?php
+            $stu_pic = !empty($student['stu_img']) ? $student['stu_img'] : 'nouser.png';
+            $stu_pic_path = "../assets/img/profile/" . $stu_pic;
+        ?>
+        <section class="stu-greeting-bar">
+            <div class="stu-profile-row">
+                <img src="<?= htmlspecialchars($stu_pic_path) ?>" onerror="this.style.display='none'" alt="Student Photo" class="stu-photo">
+                <div>
+                    <h1 class="stu-greet-name">Hello, <?= htmlspecialchars(trim($student['stu_fname'] . ' ' . $student['stu_lname'])) ?></h1>
+                    <div class="stu-greet-meta">
+                        <span><i data-lucide="id-card"></i> <?= htmlspecialchars($student['stu_regno']) ?></span>
+                        <span><i data-lucide="building"></i> <?= htmlspecialchars($student['stu_dept']) ?></span>
+                        <span><i data-lucide="calendar-days"></i> Sem <?= htmlspecialchars((string)$current_sem) ?></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <nav class="epass-tabs" role="tablist" aria-label="Student E-Pass Sections">
+            <button type="button" class="epass-tab active" data-tab-target="panel-mypass" onclick="switchStuTab('mypass', this)">
+                <i data-lucide="calendar-days"></i>
+                <span>My Pass</span>
+            </button>
+            <button type="button" class="epass-tab" data-tab-target="panel-apply" onclick="switchStuTab('apply', this)">
+                <i data-lucide="square-pen"></i>
+                <span>Apply</span>
+            </button>
+            <button type="button" class="epass-tab" data-tab-target="panel-track" onclick="switchStuTab('track', this)">
+                <i data-lucide="layers"></i>
+                <span>Track</span>
+            </button>
+        </nav>
+
+        <?php if(($request['final_verified_status'] ?? 0) > 0): ?>
+            <div class="stu-alert danger">
+                <i data-lucide="triangle-alert"></i>
+                <span>No active approved e-pass found, or the pass expired 10 minutes ago.</span>
+            </div>
+        <?php endif; ?>
+
+        <?php if($is_expired): ?>
+            <div class="stu-alert danger">
+                <i data-lucide="triangle-alert"></i>
+                <span>Your E-Pass was approved but expired due to the 1-hour time limit.</span>
+            </div>
+        <?php endif; ?>
+
+        <?php
+        if(isset($_SESSION['msg'])){
+            echo "<div class='stu-alert " . htmlspecialchars($_SESSION['type']) . "'><i data-lucide='info'></i><span>{$_SESSION['msg']}</span></div>";
+            unset($_SESSION['msg'], $_SESSION['type']);
+        }
+        ?>
+
+        <div id="studentStatusContainer" class="epass-tab-panel">
+            <?php if($rejected){ ?>
+                <div class="stu-reject-banner">
+                    <div class="stu-reject-title"><i data-lucide="circle-x"></i> Rejected by: <?= htmlspecialchars($rejected_by) ?></div>
+                    <div class="stu-reject-reason"><strong>Reason:</strong> <?= htmlspecialchars($rejected_reason ?? '') ?></div>
+                </div>
+            <?php } ?>
+
+            <?php if(!$active){ ?>
+                <div class="epass-card">
+                    <h2 class="epass-card-title"><i data-lucide="square-pen"></i> Apply for E-Pass</h2>
+                    <form method="POST" onsubmit="return validateApplication()">
+                        <div class="stu-form-grid">
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="calendar-days"></i> Out Date</label>
+                                <input type="date" class="epass-input" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required>
+                            </div>
+                            <div class="stu-field">
+                                <label class="stu-label"><i data-lucide="clock-3"></i> Out Time</label>
+                                <input type="time" class="epass-input" name="time" required>
+                            </div>
+                        </div>
+
+                        <div class="stu-field">
+                            <label class="stu-label"><i data-lucide="briefcase-business"></i> Purpose of Leave</label>
+                            <select class="epass-select" name="purpose_type" id="purposeSelect" onchange="toggleOtherPurpose()" required>
+                                <option value="" disabled selected>Select Reason</option>
+                                <option value="Semester Study Holiday">Semester Study Holiday</option>
+                                <option value="Sem Leave">Sem Leave</option>
+                                <option value="Sick">Sick</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+
+                        <div class="stu-field" id="otherPurposeGroup" style="display: none;">
+                            <label class="stu-label"><i data-lucide="file-text"></i> Describe Reason</label>
+                            <textarea class="epass-textarea" name="purpose_other" id="purposeOther" placeholder="Enter your specific reason for leave..."></textarea>
+                        </div>
+
+                        <label class="stu-emergency-toggle">
+                            <input type="checkbox" name="emergency" id="emergencyCheck">
+                            <span class="stu-emergency-box"><i data-lucide="triangle-alert"></i> This is an Emergency Request</span>
+                        </label>
+
+                        <?php
+                        $f_val = !empty($student['stu_fmobile']) ? $student['stu_fmobile'] : 'Number Not Updated';
+                        $m_val = !empty($student['stu_mmobile']) ? $student['stu_mmobile'] : 'Number Not Updated';
+                        ?>
+                        <div class="stu-parent-box">
+                            <div class="stu-form-grid">
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="phone"></i> Father's Mobile No.</label>
+                                    <input type="text" class="epass-input" value="<?= htmlspecialchars($f_val) ?>" readonly style="color: <?= $f_val=='Number Not Updated' ? 'var(--danger)' : 'var(--text-secondary)' ?>;">
+                                </div>
+                                <div class="stu-field">
+                                    <label class="stu-label"><i data-lucide="phone"></i> Mother's Mobile No.</label>
+                                    <input type="text" class="epass-input" value="<?= htmlspecialchars($m_val) ?>" readonly style="color: <?= $m_val=='Number Not Updated' ? 'var(--danger)' : 'var(--text-secondary)' ?>;">
+                                </div>
+                            </div>
+                            <div class="stu-field" style="margin-bottom: 0;">
+                                <label class="stu-label"><i data-lucide="phone"></i> Alternate Number (Optional)</label>
+                                <input type="text" class="epass-input" name="changed_number" placeholder="Enter if using a different number...">
+                            </div>
+                        </div>
+
+                        <button type="submit" name="apply" class="epass-btn epass-btn-primary stu-submit-btn">
+                            <i data-lucide="square-pen"></i> Submit E-Pass Request
+                        </button>
+                    </form>
+                </div>
+            <?php } else { ?>
+                <div class="stu-two-col">
+                    <div class="epass-card" id="stuCurrentCard">
+                        <h3 class="epass-card-title"><i data-lucide="file-text"></i> Current Request</h3>
+                        <div class="stu-detail-list">
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="briefcase-business"></i> Reason</span>
+                                <span class="stu-detail-v"><?= htmlspecialchars($request['purpose'] ?? '') ?></span>
+                            </div>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="calendar-days"></i> Out Date</span>
+                                <span class="stu-detail-v"><?= htmlspecialchars(safe_date('d M, Y', $request['out_date'] ?? '')) ?></span>
+                            </div>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="clock-3"></i> Out Time</span>
+                                <span class="stu-detail-v"><?= htmlspecialchars(safe_date('h:i A', $request['out_time'] ?? '')) ?></span>
+                            </div>
+                            <?php if(!empty($request['is_emergency'])): ?>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="triangle-alert"></i> Priority</span>
+                                <span class="epass-badge epass-badge-danger"><i data-lucide="triangle-alert"></i> Emergency</span>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <div style="margin-top: 20px;">
+                            <?php if($rejected){ ?>
+                                <form method="POST">
+                                    <input type="hidden" name="req_id" value="<?= $request['id'] ?>">
+                                    <button type="submit" name="dismiss_approval" class="epass-btn epass-btn-secondary" style="width: 100%;">
+                                        <i data-lucide="refresh-cw"></i> Acknowledge & Re-apply
+                                    </button>
+                                </form>
+                            <?php } else if(isset($request) && $request['principal_status'] != 1) { ?>
+                                <form method="POST" id="cancelPendingForm">
+                                    <input type="hidden" name="cancel" value="1">
+                                    <input type="hidden" name="cancel_reason" id="actualCancelReason" value="Cancelled by Student">
+                                    <button type="button" onclick="document.getElementById('confirmCancelModal').style.display='flex';" class="epass-btn epass-btn-danger" style="width: 100%;">
+                                        <i data-lucide="ban"></i> Cancel Request
+                                    </button>
+                                </form>
+                            <?php } ?>
+                        </div>
+                    </div>
+
+                    <div class="epass-card" id="stuTimelineCard">
+                        <h3 class="epass-card-title"><i data-lucide="network"></i> Approval Timeline</h3>
+                        <div class="stu-timeline">
+                            <div class="stu-tl-item is-done">
+                                <div class="stu-tl-dot"><i data-lucide="check"></i></div>
+                                <div class="stu-tl-body">
+                                    <span class="stu-tl-name">Submitted</span>
+                                    <span class="epass-badge epass-badge-success"><i data-lucide="circle-check"></i> Done</span>
+                                </div>
+                            </div>
+
+                            <?php if($is_hostel){
+                                $w_status = $request['warden_status'];
+                                $w_done = ($w_status == 1);
+                                $w_rej = ($w_status == -1);
+                                $w_pend = ($w_status == 0);
+                            ?>
+                            <div class="stu-tl-item <?= $w_done?'is-done':($w_rej?'is-rej':($w_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $w_done?'check':($w_rej?'x':($w_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body">
+                                    <span class="stu-tl-name">Warden</span>
+                                    <span class="epass-badge <?= $w_done?'epass-badge-success':($w_rej?'epass-badge-danger':($w_pend?'epass-badge-warning':'epass-badge-waiting')) ?>">
+                                        <?= $w_done?'Approved':($w_rej?'Rejected':($w_pend?'Pending':'Waiting')) ?>
+                                    </span>
+                                </div>
+                            </div>
+                            <?php } ?>
+
+                            <?php
+                                $a_status = $request['advisor_status'];
+                                $a_done = ($a_status == 1);
+                                $a_rej = ($a_status == -1);
+                                $a_pend = ($a_status == 0 && (!$is_hostel || $request['warden_status'] == 1));
+                            ?>
+                            <div class="stu-tl-item <?= $a_done?'is-done':($a_rej?'is-rej':($a_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $a_done?'check':($a_rej?'x':($a_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body">
+                                    <span class="stu-tl-name">Advisor</span>
+                                    <span class="epass-badge <?= $a_done?'epass-badge-success':($a_rej?'epass-badge-danger':($a_pend?'epass-badge-warning':'epass-badge-waiting')) ?>">
+                                        <?= $a_done?'Approved':($a_rej?'Rejected':($a_pend?'Pending':'Waiting')) ?>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <?php
+                                $h_status = $request['hod_status'];
+                                $h_done = ($h_status == 1);
+                                $h_rej = ($h_status == -1);
+                                $h_pend = ($h_status == 0 && $request['advisor_status'] == 1);
+                            ?>
+                            <div class="stu-tl-item <?= $h_done?'is-done':($h_rej?'is-rej':($h_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $h_done?'check':($h_rej?'x':($h_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body">
+                                    <span class="stu-tl-name">HOD</span>
+                                    <span class="epass-badge <?= $h_done?'epass-badge-success':($h_rej?'epass-badge-danger':($h_pend?'epass-badge-warning':'epass-badge-waiting')) ?>">
+                                        <?= $h_done?'Approved':($h_rej?'Rejected':($h_pend?'Pending':'Waiting')) ?>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <?php
+                                $p_status = $request['principal_status'];
+                                $p_done = ($p_status == 1);
+                                $p_rej = ($p_status == -1);
+                                $p_pend = ($p_status == 0 && $request['hod_status'] == 1);
+                            ?>
+                            <div class="stu-tl-item <?= $p_done?'is-done':($p_rej?'is-rej':($p_pend?'is-pend':'is-wait')) ?>">
+                                <div class="stu-tl-dot"><i data-lucide="<?= $p_done?'check':($p_rej?'x':($p_pend?'clock-3':'circle')) ?>"></i></div>
+                                <div class="stu-tl-body">
+                                    <span class="stu-tl-name">Principal</span>
+                                    <span class="epass-badge <?= $p_done?'epass-badge-success':($p_rej?'epass-badge-danger':($p_pend?'epass-badge-warning':'epass-badge-waiting')) ?>">
+                                        <?= $p_done?'Approved':($p_rej?'Rejected':($p_pend?'Pending':'Waiting')) ?>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php } ?>
+        </div>
+    </main>
+
+    <footer class="epass-footer">
+        Grace E-Pass &middot; Grace College of Engineering &middot; Developed by Artificial Intelligence &amp; Data Science Students
+    </footer>
+</div>
+
+<script>
+function switchStuTab(tab) {
+    const cur = document.getElementById('stuCurrentCard');
+    const tl = document.getElementById('stuTimelineCard');
+    if (tab === 'track' && tl) {
+        tl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else if (cur) {
+        cur.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+function toggleOtherPurpose() {
+    const select = document.getElementById('purposeSelect');
+    const group = document.getElementById('otherPurposeGroup');
+    const textarea = document.getElementById('purposeOther');
+    if (!select || !group || !textarea) return;
+    if (select.value === 'Other') {
+        group.style.display = 'block';
+        textarea.setAttribute('required', 'required');
+    } else {
+        group.style.display = 'none';
+        textarea.removeAttribute('required');
+    }
+}
+
+function validateApplication() {
+    const select = document.getElementById('purposeSelect');
+    if (!select || !select.value) {
+        alert('Please select a purpose of leave.');
+        return false;
+    }
+    return true;
+}
+</script>
+
+<div id="confirmCancelModal" class="epass-modal-overlay">
+    <div class="epass-modal-card">
+        <div class="epass-modal-icon"><i data-lucide="circle-x"></i></div>
+        <h3 style="margin: 0 0 8px; font-size: 20px; color: var(--text-heading);">Cancel Request</h3>
+        <p style="margin: 0 0 14px; font-size: 14px; color: var(--text-secondary);">Please provide a reason for cancellation.</p>
+        <textarea id="typedCancelReason" class="epass-textarea" placeholder="Enter reason here..." required style="height: 84px; margin-bottom: 16px;"></textarea>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" onclick="document.getElementById('confirmCancelModal').style.display='none'" class="epass-btn epass-btn-secondary" style="flex: 1;">Go Back</button>
+            <button type="button" onclick="submitCancelPending()" class="epass-btn epass-btn-danger-solid" style="flex: 1;">Cancel Pass</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function submitCancelPending() {
+    let reason = document.getElementById('typedCancelReason').value.trim();
+    if (!reason) {
+        alert("Please enter a cancellation reason.");
+        return;
+    }
+    document.getElementById('actualCancelReason').value = reason;
+    document.getElementById('cancelPendingForm').submit();
+}
+</script>
+
+<?php if ($request && $request['principal_status'] == 1 && $request['cancel_status'] == 0 && !$is_expired && ($request['final_verified_status'] ?? 0) == 0): ?>
+<div class="pass-modal-overlay" id="passModal">
+    <div class="pass-card">
+        <div class="pass-header">
+            <img src="assets/images/epass-logo.png" alt="Grace E-Pass" class="pass-header-logo">
+            <h2>E-Pass Approved</h2>
+            <p><?= htmlspecialchars(trim($student['stu_fname'] . ' ' . $student['stu_lname'])) ?> &middot; <?= htmlspecialchars($student['stu_regno']) ?></p>
+        </div>
+        <div class="pass-body">
+            <div class="timer-wrapper">
+                <svg class="timer-svg" viewBox="0 0 100 100">
+                    <circle class="circle-bg" cx="50" cy="50" r="45"></circle>
+                    <circle class="circle-progress" id="progressCircle" cx="50" cy="50" r="45" style="stroke-dashoffset: 283;"></circle>
+                </svg>
+                <div class="timer-content">
+                    <span class="timer-digits" id="passCountdown">00:00:00</span>
+                    <span class="timer-label">VALID FOR</span>
+                </div>
+            </div>
+
+            <div class="pass-info-grid">
+                <div class="info-box">
+                    <label>DEPARTURE</label>
+                    <span><?= safe_date('h:i A', $request['out_time']) ?></span>
+                </div>
+                <div class="info-box">
+                    <label>PERMIT DATE</label>
+                    <span><?= safe_date('d M, Y', $request['out_date']) ?></span>
+                </div>
+                <div class="expiry-full">
+                    <label>E-PASS EXPIRES AT</label>
+                    <span id="expiryTimeDisplay"><?= safe_date('h:i A', strtotime($request['out_date'] . ' ' . $request['out_time']) + 3600) ?></span>
+                </div>
+            </div>
+
+            <p class="safe-quote">"Reach home safe - From Grace family"</p>
+
+            <form method="POST" id="reapplyForm">
+                <input type="hidden" name="req_id" value="<?= $request['id'] ?>">
+                <input type="hidden" name="dismiss_approved_pass" value="1">
+                <button type="button" onclick="const modal = document.getElementById('confirmReapplyModal'); modal.dataset.target='reapplyForm'; modal.style.display='flex';" class="epass-btn epass-btn-secondary" style="width: 100%;">
+                    <i data-lucide="refresh-cw"></i> Apply Again
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="confirmReapplyModal" class="epass-modal-overlay">
+    <div class="epass-modal-card">
+        <div class="epass-modal-icon"><i data-lucide="triangle-alert"></i></div>
+        <h3 style="margin: 0 0 8px; font-size: 20px; color: var(--text-heading);">Are you sure?</h3>
+        <p style="margin: 0 0 18px; font-size: 14px; color: var(--text-secondary);">Your current E-Pass will be permanently cancelled, and you will need to start a new application.</p>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" onclick="document.getElementById('confirmReapplyModal').style.display='none'" class="epass-btn epass-btn-secondary" style="flex: 1;">Cancel</button>
+            <button type="button" onclick="submitReapply()" class="epass-btn epass-btn-danger-solid" style="flex: 1;">Yes, Apply Again</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function submitReapply() {
+    let modal = document.getElementById('confirmReapplyModal');
+    let targetId = modal.dataset.target || 'reapplyForm';
+    document.getElementById(targetId).submit();
+}
+
+const expiryTimestamp = <?= (strtotime($request['out_date'] . ' ' . $request['out_time']) + 3600) * 1000 ?>;
+const startTimestamp = <?= strtotime($request['out_date'] . ' ' . $request['out_time']) * 1000 ?>;
+const totalDuration = 3600000;
+
+function updatePassTimer() {
+    const now = new Date().getTime();
+    const distance = expiryTimestamp - now;
+
+    if (distance < 0) {
+        document.getElementById("passCountdown").innerHTML = "EXPIRED";
+        document.getElementById("progressCircle").style.strokeDashoffset = "283";
+        location.reload();
+        return;
+    }
+
+    const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+    const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+    const hDisplay = hours.toString().padStart(2, '0');
+    const mDisplay = minutes.toString().padStart(2, '0');
+    const sDisplay = seconds.toString().padStart(2, '0');
+
+    document.getElementById("passCountdown").innerHTML = `${hDisplay}:${mDisplay}:${sDisplay}`;
+    const circumference = 2 * Math.PI * 45;
+    const offset = circumference - (distance / totalDuration) * circumference;
+    document.getElementById("progressCircle").style.strokeDashoffset = offset;
+}
+
+updatePassTimer();
+setInterval(updatePassTimer, 1000);
+</script>
+<?php endif; ?>
+
+<script>
+let currentRequestStatus = "<?php echo isset($request) && $request ? $request['warden_status'].'_'.$request['advisor_status'].'_'.$request['hod_status'].'_'.$request['principal_status'].'_'.$request['cancel_status'].'_'.($request['final_verified_status'] ?? 0).'_'.($is_expired?1:0) : '0_0_0_0_0_0_0'; ?>";
+
+function checkStudentUpdates() {
+    fetch('?ajax_action=check_updates')
+        .then(response => response.json())
+        .then(data => {
+            if (data.error || !data.status_hash) return;
+            if (currentRequestStatus !== '' && data.status_hash !== currentRequestStatus) {
+                if (data.status_html) {
+                    document.getElementById('studentStatusContainer').innerHTML = data.status_html;
+                }
+                currentRequestStatus = data.status_hash;
+                let parts = data.status_hash.split('_');
+                if (parts[3] === '1' || parts[5] !== '0' || parts[6] === '1') {
+                    location.reload();
+                }
+            }
+        })
+        .catch(err => console.error('Poll failed:', err));
+}
+<?php if(isset($active) && $active): ?>
+setInterval(checkStudentUpdates, 3000);
+<?php endif; ?>
+
+setInterval(() => {
+    fetch('?ajax_action=keep_alive').catch(e => {});
+}, 60000);
+</script>
+<script src="assets/js/epass-ui.js"></script>
+</body>
+</html>
