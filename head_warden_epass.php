@@ -23,7 +23,7 @@ if (isset($_GET['ajax_action'])) {
             $f_dept = $_GET['dept'] ?? "";
             $f_year = $_GET['year'] ?? "";
             
-            $sql = "SELECT *, 'epass_hostel_requests' AS req_table FROM epass_hostel_requests WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND hod_status = 1 AND principal_status = 0 AND cancel_status = 0";
+            $sql = "SELECT *, 'epass_hostel_request' AS req_table FROM epass_hostel_request WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND hod_status = 1 AND principal_status = 0 AND cancel_status = 0";
             $params = [];
             
             if ($f_dept === "H&S") {
@@ -216,12 +216,12 @@ $trackDate = $_GET['track_date'] ?? date('Y-m-d');
 
 // Departments
 $departments = [];
-$dstmt = $conn->prepare("SELECT DISTINCT department FROM epass_hostel_requests WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND department IS NOT NULL AND department!='' ORDER BY department");
+$dstmt = $conn->prepare("SELECT DISTINCT department FROM epass_hostel_request WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND department IS NOT NULL AND department!='' ORDER BY department");
 $dstmt->execute();
 $departments = $dstmt->fetchAll(PDO::FETCH_COLUMN);
 
 // Pending Requests
-$sql = "SELECT *, 'epass_hostel_requests' AS req_table FROM epass_hostel_requests WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND hod_status=1 AND principal_status=0 AND cancel_status=0";
+$sql = "SELECT *, 'epass_hostel_request' AS req_table FROM epass_hostel_request WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND hod_status=1 AND principal_status=0 AND cancel_status=0";
 $params = [];
 if ($filter_dept === "H&S") {
     $sql .= " AND current_year = 1 AND course IN ('B.E', 'B.Tech')";
@@ -257,7 +257,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
     $start = $trackDate . " 00:00:00";
     $end = $trackDate . " 23:59:59";
 
-    $q = $conn->prepare("SELECT *, 'epass_hostel_requests' AS req_table FROM epass_hostel_requests WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND principal_action_date BETWEEN ? AND ? AND cancel_status=0 ORDER BY principal_action_date DESC");
+    $q = $conn->prepare("SELECT *, 'epass_hostel_request' AS req_table FROM epass_hostel_request WHERE LOWER(TRIM(stu_hostel))='yes' AND LOWER(TRIM(stu_gender))='male' AND principal_action_date BETWEEN ? AND ? AND cancel_status=0 ORDER BY principal_action_date DESC");
     $q->execute([$start, $end]);
     $history = $q->fetchAll(PDO::FETCH_ASSOC);
 

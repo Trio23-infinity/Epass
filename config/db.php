@@ -246,11 +246,11 @@ if (!function_exists('epassUnionSubquery')) {
                 . "advisor_student_cancellation_response, final_verified_status, out_going_time";
         return "(SELECT $common, NULL AS room_no, NULL AS address, NULL AS return_date, NULL AS return_time, 0 AS return_status, 'erp_epass_requests' AS req_table FROM erp_epass_requests "
              . "UNION ALL "
-             . "SELECT $common, room_no, address, return_date, return_time, return_status, 'epass_hostel_requests' AS req_table FROM epass_hostel_requests)";
+             . "SELECT $common, room_no, address, return_date, return_time, return_status, 'epass_hostel_request' AS req_table FROM epass_hostel_request)";
     }
 
     function epassResolveTable(?string $table): string {
-        return $table === 'epass_hostel_requests' ? 'epass_hostel_requests' : 'erp_epass_requests';
+        return $table === 'epass_hostel_request' ? 'epass_hostel_request' : 'erp_epass_requests';
     }
 
     function epassGetRtGender(string $facultyId): ?string {

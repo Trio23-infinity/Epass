@@ -28,7 +28,7 @@ if (isset($_GET['ajax_action'])) {
                 $f_year = $_GET['year'] ?? "";
                 
                 // Get requests with filters
-                $sql = "SELECT * FROM epass_hostel_requests WHERE stu_hostel = 'Yes' AND stu_gender = ? AND warden_status = 0 AND hod_status = 0 AND cancel_status = 0";
+                $sql = "SELECT * FROM epass_hostel_request WHERE stu_hostel = 'Yes' AND stu_gender = ? AND warden_status = 0 AND hod_status = 0 AND cancel_status = 0";
                 $params = [$gender];
                 
                 if ($f_dept === "H&S") {
@@ -168,13 +168,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     /* Approve */
     if (isset($_POST['approve_id'])) {
-        $conn->prepare("UPDATE epass_hostel_requests SET warden_status=1, warden_remark=?, warden_action_date=? WHERE id=?")
+        $conn->prepare("UPDATE epass_hostel_request SET warden_status=1, warden_remark=?, warden_action_date=? WHERE id=?")
             ->execute([$_POST['approve_remark'], $current_time, $_POST['approve_id']]);
     }
 
     /* Reject */
     if (isset($_POST['reject_id'])) {
-        $conn->prepare("UPDATE epass_hostel_requests SET warden_status=-1, rejected_reason=?, rejected_by='RT', warden_action_date=? WHERE id=?")
+        $conn->prepare("UPDATE epass_hostel_request SET warden_status=-1, rejected_reason=?, rejected_by='RT', warden_action_date=? WHERE id=?")
             ->execute([$_POST['reject_reason'], $current_time, $_POST['reject_id']]);
     }
 
@@ -186,7 +186,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 $departments = [];
 try {
-    $dstmt = $conn->prepare("SELECT DISTINCT department FROM epass_hostel_requests WHERE department IS NOT NULL AND department!='' ORDER BY department");
+    $dstmt = $conn->prepare("SELECT DISTINCT department FROM epass_hostel_request WHERE department IS NOT NULL AND department!='' ORDER BY department");
     $dstmt->execute();
     $departments = $dstmt->fetchAll(PDO::FETCH_COLUMN);
 } catch (Exception $e) {
@@ -198,7 +198,7 @@ $filter_dept = isset($_GET['filter_dept']) ? trim($_GET['filter_dept']) : '';
 $filter_year = isset($_GET['filter_year']) ? trim($_GET['filter_year']) : '';
 $track_date = $_GET['track_date'] ?? date('Y-m-d');
 
-$sql = "SELECT * FROM epass_hostel_requests WHERE stu_hostel='Yes' AND stu_gender=? AND warden_status=0 AND hod_status=0 AND cancel_status=0";
+$sql = "SELECT * FROM epass_hostel_request WHERE stu_hostel='Yes' AND stu_gender=? AND warden_status=0 AND hod_status=0 AND cancel_status=0";
 $params = [$gender];
 
 if ($filter_dept === "H&S") {
@@ -218,7 +218,7 @@ $stmt = $conn->prepare($sql);
 $stmt->execute($params);
 $requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
 $pending = count($requests);
-$maxId = $conn->query("SELECT MAX(id) FROM epass_hostel_requests")->fetchColumn() ?: 0;
+$maxId = $conn->query("SELECT MAX(id) FROM epass_hostel_request")->fetchColumn() ?: 0;
 
 $active_tab = $_GET['tab'] ?? 'pending';
 if (!in_array($active_tab, ['pending', 'late', 'history'], true)) {
@@ -229,7 +229,7 @@ if (!in_array($active_tab, ['pending', 'late', 'history'], true)) {
 $lateStmt = $conn->prepare("
     SELECT *,
            DATE_ADD(CONCAT(return_date, ' ', return_time), INTERVAL 1 HOUR) AS grace_deadline
-    FROM epass_hostel_requests
+    FROM epass_hostel_request
     WHERE stu_hostel = 'Yes'
       AND stu_gender = ?
       AND principal_status = 1
@@ -250,7 +250,7 @@ $late_count = count($late_requests);
 
 /* ================= PAST HISTORY SEARCH ================= */
 $history_q = trim((string)($_GET['history_q'] ?? ''));
-$histSql = "SELECT * FROM epass_hostel_requests WHERE stu_hostel = 'Yes' AND stu_gender = ?";
+$histSql = "SELECT * FROM epass_hostel_request WHERE stu_hostel = 'Yes' AND stu_gender = ?";
 $histParams = [$gender];
 if ($history_q !== '') {
     $histSql .= " AND (reg_no LIKE ? OR student_name LIKE ? OR department LIKE ? OR room_no LIKE ?)";
@@ -270,7 +270,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
     $showModal = true;
     $start = $track_date . " 00:00:00";
     $end = $track_date . " 23:59:59";
-    $hist = $conn->prepare("SELECT * FROM epass_hostel_requests WHERE stu_hostel='Yes' AND stu_gender=? AND warden_action_date BETWEEN ? AND ? AND cancel_status=0 ORDER BY warden_action_date DESC");
+    $hist = $conn->prepare("SELECT * FROM epass_hostel_request WHERE stu_hostel='Yes' AND stu_gender=? AND warden_action_date BETWEEN ? AND ? AND cancel_status=0 ORDER BY warden_action_date DESC");
     $hist->execute([$gender, $start, $end]);
     $data = $hist->fetchAll(PDO::FETCH_ASSOC);
     foreach ($data as $row) {

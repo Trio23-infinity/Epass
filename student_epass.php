@@ -214,7 +214,7 @@ if (isset($_GET['ajax_action'])) {
         try {
             $regno = $_SESSION['student_regno'];
             $is_hostel_sess = !empty($_SESSION['student_is_hostel']);
-            $req_table = $is_hostel_sess ? 'epass_hostel_requests' : 'erp_epass_requests';
+            $req_table = $is_hostel_sess ? 'epass_hostel_request' : 'erp_epass_requests';
             $q = $conn->prepare("SELECT * FROM {$req_table} WHERE reg_no = ? ORDER BY id DESC LIMIT 1");
             $q->execute([$regno]);
             $request = $q->fetch(PDO::FETCH_ASSOC);
@@ -458,7 +458,7 @@ if ($is_logged_in) {
     $course = $class['cls_course'];
     $is_hostel = strtolower(trim($student['stu_hostel'] ?? '')) === "yes";
     $_SESSION['student_is_hostel'] = $is_hostel;
-    $req_table = $is_hostel ? 'epass_hostel_requests' : 'erp_epass_requests';
+    $req_table = $is_hostel ? 'epass_hostel_request' : 'erp_epass_requests';
 }
 
 /* ================= APPLY LOGIC (IF LOGGED IN) ================= */
@@ -541,7 +541,7 @@ if($is_logged_in && isset($_POST['apply'])){
         $stu_hostel = $student['stu_hostel'] ?? '';
         $stu_dept = getStudentDept($student);
         if ($is_hostel) {
-            $insert = $conn->prepare("INSERT INTO epass_hostel_requests (reg_no, cls_id, student_name, stu_gender, stu_hostel, room_no, address, department, course, current_year, current_sem, purpose, out_date, out_time, return_date, return_time, student_father_no, mother_no, changed_number, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $insert = $conn->prepare("INSERT INTO epass_hostel_request (reg_no, cls_id, student_name, stu_gender, stu_hostel, room_no, address, department, course, current_year, current_sem, purpose, out_date, out_time, return_date, return_time, student_father_no, mother_no, changed_number, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             $insert->execute([$reg_no, $student['cls_id'], $student['stu_fname']." ".$student['stu_lname'], $stu_gender, $stu_hostel, $room_no, $address, $stu_dept, $course, $current_year, $current_sem, $final_purpose, $date, $time, $return_date, $return_time, $f_no, $m_no, $c_no, $applied_at]);
         } else {
             $insert = $conn->prepare("INSERT INTO erp_epass_requests (reg_no, cls_id, student_name, stu_gender, stu_hostel, department, course, current_year, current_sem, purpose, out_date, out_time, student_father_no, mother_no, changed_number, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");

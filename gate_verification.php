@@ -68,7 +68,7 @@ if (isset($_POST['verify_return'])) {
     [$req_table, $req_id] = epassSplitCompositeId($_POST['req_id'] ?? '');
     $current_time = date("Y-m-d H:i:s");
     if ($req_id > 0) {
-        $stmt = $conn->prepare("UPDATE epass_hostel_requests SET return_status = 1, return_actual_time = ? WHERE id = ?");
+        $stmt = $conn->prepare("UPDATE epass_hostel_request SET return_status = 1, return_actual_time = ? WHERE id = ?");
         $stmt->execute([$current_time, $req_id]);
     }
     $reg_no = $_POST['reg_no'] ?? '';
@@ -171,8 +171,8 @@ if (isset($_GET['reg_no'])) {
         if (!$student) {
             // Check if this is a hostel student currently outside awaiting return check-in
             $retStmt = $conn->prepare("
-                SELECT *, 'epass_hostel_requests' AS req_table
-                FROM epass_hostel_requests
+                SELECT *, 'epass_hostel_request' AS req_table
+                FROM epass_hostel_request
                 WHERE reg_no = ? AND principal_status = 1 AND cancel_status = 0
                   AND final_verified_status > 0 AND return_status = 0
                 ORDER BY id DESC LIMIT 1
@@ -591,7 +591,7 @@ function getStudentPhoto($reg_no) {
                         </p>
                         <div style="display:flex;gap:10px;margin-top:15px;">
                             <form method="POST" style="flex:1;width:100%;" onsubmit="return confirm('Confirm hostel student came back inside campus?')">
-                                <input type="hidden" name="req_id" value="<?php echo htmlspecialchars('epass_hostel_requests:' . $hostel_return['id']); ?>">
+                                <input type="hidden" name="req_id" value="<?php echo htmlspecialchars('epass_hostel_request:' . $hostel_return['id']); ?>">
                                 <input type="hidden" name="reg_no" value="<?php echo htmlspecialchars($hostel_return['reg_no']); ?>">
                                 <button type="submit" name="verify_return" class="epass-btn epass-btn-primary" style="width:100%;">
                                     <i data-lucide="check"></i> Verify Return (Came Inside Campus)

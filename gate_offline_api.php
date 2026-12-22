@@ -143,11 +143,11 @@ if ($action === 'sync') {
 
     $upds = [
         'erp_epass_requests' => $conn->prepare("UPDATE erp_epass_requests SET final_verified_status = ?, out_going_time = ? WHERE id = ? AND reg_no = ? AND principal_status = 1 AND cancel_status = 0 AND final_verified_status = 0"),
-        'epass_hostel_requests' => $conn->prepare("UPDATE epass_hostel_requests SET final_verified_status = ?, out_going_time = ? WHERE id = ? AND reg_no = ? AND principal_status = 1 AND cancel_status = 0 AND final_verified_status = 0"),
+        'epass_hostel_request' => $conn->prepare("UPDATE epass_hostel_request SET final_verified_status = ?, out_going_time = ? WHERE id = ? AND reg_no = ? AND principal_status = 1 AND cancel_status = 0 AND final_verified_status = 0"),
     ];
     $chks = [
         'erp_epass_requests' => $conn->prepare("SELECT final_verified_status, cancel_status FROM erp_epass_requests WHERE id = ? AND reg_no = ?"),
-        'epass_hostel_requests' => $conn->prepare("SELECT final_verified_status, cancel_status FROM epass_hostel_requests WHERE id = ? AND reg_no = ?"),
+        'epass_hostel_request' => $conn->prepare("SELECT final_verified_status, cancel_status FROM epass_hostel_request WHERE id = ? AND reg_no = ?"),
     ];
 
     $results = [];
