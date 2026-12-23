@@ -63,20 +63,18 @@ if (isset($_POST['verify_success']) || isset($_POST['manual_verify'])) {
     exit;
 }
 
-// Handle Hostel Student Return (Check-In inside campus)
-if (isset($_POST['verify_return'])) {
-    [$req_table, $req_id] = epassSplitCompositeId($_POST['req_id'] ?? '');
-    $current_time = date("Y-m-d H:i:s");
-    if ($req_id > 0) {
-        $qRow = $conn->prepare("SELECT * FROM epass_hostel_request WHERE id = ? LIMIT 1");
-        $qRow->execute([$req_id]);
-        $retRow = $qRow->fetch(PDO::FETCH_ASSOC);
-
-        $stmt = $conn->prepare("UPDATE epass_hostel_request SET return_status = 1, return_actual_time = ? WHERE id = ?");
-        $stmt->execute([$current_time, $req_id]);
-
-        // If student returned past promised return_date + return_time + 1 hour grace, email corresponding RT
-        if ($retRow && !empty($retRow['return_date']) && !empty($retRow['return_time'])) {
+if (!function_exists('epassRecordHostelReturn')) {
+    function epassRecordHostelReturn(PDO $conn, array $retRow, string $current_time): bool {
+        $reqId = (int)($retRow['id'] ?? 0);
+        if ($reqId <= 0 || strcasecmp(trim((string)($retRow['stu_hostel'] ?? '')), 'Yes') !== 0) {
+            return false;
+        }
+        $stmt = $conn->prepare("UPDATE epass_hostel_request SET return_status = 1, return_actual_time = ? WHERE id = ? AND return_status = 0");
+        $stmt->execute([$current_time, $reqId]);
+        if ($stmt->rowCount() === 0) {
+            return false;
+        }
+        if (!empty($retRow['return_date']) && !empty($retRow['return_time'])) {
             $promised_ts = strtotime($retRow['return_date'] . ' ' . $retRow['return_time']);
             if ($promised_ts && strtotime($current_time) > ($promised_ts + 3600)) {
                 try {
@@ -86,6 +84,21 @@ if (isset($_POST['verify_return'])) {
                     // Do not block gate check-in if mail fails
                 }
             }
+        }
+        return true;
+    }
+}
+
+// Handle Hostel Student Return (Check-In inside campus)
+if (isset($_POST['verify_return'])) {
+    [$req_table, $req_id] = epassSplitCompositeId($_POST['req_id'] ?? '');
+    $current_time = date("Y-m-d H:i:s");
+    if ($req_id > 0) {
+        $qRow = $conn->prepare("SELECT * FROM epass_hostel_request WHERE id = ? LIMIT 1");
+        $qRow->execute([$req_id]);
+        $retRow = $qRow->fetch(PDO::FETCH_ASSOC);
+        if ($retRow) {
+            epassRecordHostelReturn($conn, $retRow, $current_time);
         }
     }
     $reg_no = $_POST['reg_no'] ?? '';
@@ -167,18 +180,46 @@ $search_error = "";
 $history_records = [];
 
 if (isset($_GET['reg_no'])) {
-    $reg_no = $_GET['reg_no'];
+    $reg_no = trim((string)$_GET['reg_no']);
     
     try {
+        // Hosteller auto-return: if outgoing time was tracked >= 5 minutes ago and return_status = 0,
+        // tapping/scanning the same Reg No automatically records incoming time (hostellers only).
+        if (!isset($_GET['verified']) && !isset($_GET['returned']) && $reg_no !== '') {
+            $autoRetStmt = $conn->prepare("
+                SELECT * FROM epass_hostel_request
+                WHERE reg_no = ?
+                  AND LOWER(TRIM(COALESCE(stu_hostel, ''))) = 'yes'
+                  AND principal_status = 1
+                  AND cancel_status = 0
+                  AND final_verified_status > 0
+                  AND out_going_time IS NOT NULL
+                  AND return_status = 0
+                ORDER BY id DESC LIMIT 1
+            ");
+            $autoRetStmt->execute([$reg_no]);
+            $autoRetRow = $autoRetStmt->fetch(PDO::FETCH_ASSOC);
+            if ($autoRetRow) {
+                $outTs = strtotime((string)$autoRetRow['out_going_time']);
+                if ($outTs !== false && (time() - $outTs) >= 300) {
+                    $nowStr = date("Y-m-d H:i:s");
+                    if (epassRecordHostelReturn($conn, $autoRetRow, $nowStr)) {
+                        header("Location: gate_verification.php?returned=1&reg_no=" . urlencode($reg_no));
+                        exit;
+                    }
+                }
+            }
+        }
+
         // Only allow showing an e-pass if it is NOT verified, 
-        // OR if it IS verified but the outgoing time was within the last 10 minutes
+        // OR if it IS verified but the outgoing time was within the last 5 minutes
         $unionSql = epassUnionSubquery();
         $stmt = $conn->prepare("
             SELECT * FROM $unionSql AS r 
             WHERE reg_no = ? AND principal_status = 1 AND cancel_status = 0
             AND (
                 (final_verified_status = 0 AND TIMESTAMPDIFF(SECOND, CONCAT(out_date, ' ', out_time), NOW()) <= 3600)
-                OR (final_verified_status IN (1,2,3) AND out_going_time >= DATE_SUB(NOW(), INTERVAL 10 MINUTE))
+                OR (final_verified_status IN (1,2,3) AND out_going_time >= DATE_SUB(NOW(), INTERVAL 5 MINUTE))
             )
             ORDER BY id DESC LIMIT 1
         ");
