@@ -860,13 +860,15 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                 </form>
             </section>
             <section class="epass-table-wrap" id="arrivalReportContent">
-                <div id="arrivalPdfHeader" style="display:none;padding:12px 16px 8px;border-bottom:1px solid #e5e7eb;margin-bottom:8px;">
-                    <div style="font-size:16px;font-weight:700;color:#111827;">Grace College of Engineering &mdash; <?php echo htmlspecialchars($warden_role); ?> Next Arrival Tracking Report</div>
-                    <div style="font-size:12px;color:#4b5563;margin-top:4px;">
-                        RT: <?php echo htmlspecialchars($warden_name); ?> &middot;
-                        From: <?php echo htmlspecialchars($arrival_from); ?> &middot;
-                        To: <?php echo htmlspecialchars($arrival_to); ?> &middot;
-                        Total Expected Arrivals: <?php echo $arrival_count; ?>
+                <div id="arrivalPdfHeader" style="display:none;padding:0 0 12px;border-bottom:2px solid #7f1d1d;margin-bottom:14px;">
+                    <div style="font-size:18px;font-weight:700;color:#7f1d1d;">Grace College of Engineering</div>
+                    <div style="font-size:14px;font-weight:700;color:#111827;margin-top:2px;"><?php echo htmlspecialchars($warden_role); ?> &mdash; Next Arrival Tracking Report</div>
+                    <div style="font-size:12px;color:#4b5563;margin-top:6px;">
+                        <strong>RT:</strong> <?php echo htmlspecialchars($warden_name); ?> &nbsp;&middot;&nbsp;
+                        <strong>From:</strong> <?php echo htmlspecialchars($arrival_from); ?> &nbsp;&middot;&nbsp;
+                        <strong>To:</strong> <?php echo htmlspecialchars($arrival_to); ?> &nbsp;&middot;&nbsp;
+                        <strong>Total Expected Arrivals:</strong> <?php echo $arrival_count; ?> &nbsp;&middot;&nbsp;
+                        <strong>Generated:</strong> <?php echo date('d M Y, h:i A'); ?>
                     </div>
                 </div>
                 <table class="epass-table">
@@ -1071,18 +1073,38 @@ function downloadArrivalPDF() {
         window.print();
         return;
     }
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'background:#ffffff;padding:16px 18px;width:100%;box-sizing:border-box;color:#111827;';
     const clone = source.cloneNode(true);
+    clone.classList.remove('epass-table-wrap');
+    clone.style.cssText = 'background:#ffffff;border:none;box-shadow:none;border-radius:0;overflow:visible;margin:0;padding:0;width:100%;';
     const hdr = clone.querySelector('#arrivalPdfHeader');
     if (hdr) hdr.style.display = 'block';
+    const tbl = clone.querySelector('table');
+    if (tbl) {
+        tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;margin:0;';
+        tbl.querySelectorAll('th, td').forEach(cell => {
+            cell.style.padding = '9px 10px';
+            cell.style.border = '1px solid #e5e7eb';
+            cell.style.textAlign = 'left';
+            cell.style.verticalAlign = 'middle';
+        });
+        tbl.querySelectorAll('th').forEach(th => {
+            th.style.background = '#fdf2f4';
+            th.style.color = '#7f1d1d';
+            th.style.fontWeight = '700';
+        });
+    }
+    wrapper.appendChild(clone);
     const fromVal = document.getElementById('arrivalFromInput')?.value || '<?php echo date("Y-m-d"); ?>';
     const toVal = document.getElementById('arrivalToInput')?.value || '<?php echo date("Y-m-d"); ?>';
     html2pdf().set({
-        margin: [0.3, 0.3, 0.3, 0.3],
+        margin: [0.35, 0.35, 0.35, 0.35],
         filename: 'Next_Arrival_Tracking_' + fromVal + '_to_' + toVal + '.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff' },
         jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
-    }).from(clone).save();
+    }).from(wrapper).save();
 }
 
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
