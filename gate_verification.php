@@ -687,7 +687,7 @@ function getStudentPhoto($reg_no) {
                 </form>
             </div>
 
-            <?php if ($search_error): ?>
+            <?php if ($search_error && !isset($_GET['returned']) && !isset($_GET['verified'])): ?>
                 <p class="error"><i data-lucide="triangle-alert"></i> <span><?php echo $search_error; ?></span></p>
                 <script>
                     window.onload = function() { playWarningSound(); };
@@ -848,6 +848,9 @@ function getStudentPhoto($reg_no) {
 
 <script>
 function playWarningSound() {
+    if (window.location.search.includes('returned=') || window.location.search.includes('verified=')) {
+        return;
+    }
     try {
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const oscillator = audioCtx.createOscillator();
