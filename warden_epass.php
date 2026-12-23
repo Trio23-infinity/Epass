@@ -15,8 +15,42 @@ if (!function_exists('safe_date')) {
 }
 date_default_timezone_set('Asia/Kolkata');
 
+if (!function_exists('epassLoadAdvisorMap')) {
+    function epassLoadAdvisorMap(PDO $conn, array ...$rowSets): array
+    {
+        $clsIds = [];
+        foreach ($rowSets as $rows) {
+            foreach ($rows as $r) {
+                $cid = (int)($r['cls_id'] ?? 0);
+                if ($cid > 0) {
+                    $clsIds[$cid] = $cid;
+                }
+            }
+        }
+        if (empty($clsIds)) {
+            return [];
+        }
+        $phs = implode(',', array_fill(0, count($clsIds), '?'));
+        $stmt = $conn->prepare("SELECT cls_id, f_fname, f_lname FROM erp_faculty WHERE cls_id IN ($phs) AND LOWER(TRIM(COALESCE(f_status, ''))) = 'active' ORDER BY f_id ASC");
+        $stmt->execute(array_values($clsIds));
+        $map = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $f) {
+            $cid = (int)$f['cls_id'];
+            $name = preg_replace('/\s+/', ' ', trim(($f['f_fname'] ?? '') . ' ' . ($f['f_lname'] ?? '')));
+            if ($name !== '') {
+                $map[$cid][] = $name;
+            }
+        }
+        $out = [];
+        foreach ($map as $cid => $names) {
+            $out[$cid] = implode(', ', array_unique($names));
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('epassRenderWardenRow')) {
-    function epassRenderWardenRow(array $row): string
+    function epassRenderWardenRow(array $row, string $advisorName = ''): string
     {
         $initials = strtoupper(substr(trim((string)$row['student_name']), 0, 2));
         $durationBadge = epassRenderDurationBadge($row['out_date'] ?? '', $row['out_time'] ?? '', $row['return_date'] ?? '', $row['return_time'] ?? '');
@@ -43,7 +77,12 @@ if (!function_exists('epassRenderWardenRow')) {
                             </div>
                         </td>
                         <td data-label="Reg No"><?php echo htmlspecialchars($row['reg_no']); ?></td>
-                        <td data-label="Dept &amp; Year"><?php echo htmlspecialchars($row['department'] . " - Yr " . $row['current_year']); ?></td>
+                        <td data-label="Dept &amp; Year">
+                            <div><?php echo htmlspecialchars($row['department'] . " - Yr " . $row['current_year']); ?></div>
+                            <?php if ($advisorName !== ''): ?>
+                                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;"><strong>Advisor:</strong> <?php echo htmlspecialchars($advisorName); ?></div>
+                            <?php endif; ?>
+                        </td>
                         <td data-label="Purpose">
                             <?php
                             if (strpos((string)$row['purpose'], '[EMERGENCY]') !== false) {
@@ -126,11 +165,12 @@ if (isset($_GET['ajax_action'])) {
                 $q->execute($params);
                 $requests = $q->fetchAll(PDO::FETCH_ASSOC);
 
+                $advisorMap = epassLoadAdvisorMap($conn, $requests);
                 ob_start();
                 if (!$requests)
                     echo "<tr><td colspan='7' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>";
                 foreach ($requests as $row) {
-                    echo epassRenderWardenRow($row);
+                    echo epassRenderWardenRow($row, $advisorMap[(int)($row['cls_id'] ?? 0)] ?? '');
                 }
                 $requests_html = ob_get_clean();
 
@@ -347,15 +387,17 @@ $histSql .= " ORDER BY id DESC LIMIT 100";
 $histStmt = $conn->prepare($histSql);
 $histStmt->execute($histParams);
 $history_rows = $histStmt->fetchAll(PDO::FETCH_ASSOC);
+$advisorMap = epassLoadAdvisorMap($conn, $requests, $late_requests, $arrival_rows, $history_rows);
 
 if (!function_exists('renderRtPassRows')) {
-    function renderRtPassRows(array $rows, string $emptyMsg): void {
+    function renderRtPassRows(array $rows, string $emptyMsg, array $advisorMap = []): void {
         if (!$rows) {
             echo "<tr><td colspan='6' style='text-align:center;padding:42px 20px;color:var(--text-muted);font-weight:600;'>" . htmlspecialchars($emptyMsg) . "</td></tr>";
             return;
         }
         foreach ($rows as $hr) {
             $h_init = strtoupper(substr(trim((string)$hr['student_name']), 0, 2));
+            $advName = $advisorMap[(int)($hr['cls_id'] ?? 0)] ?? '';
             $promised_ts = (!empty($hr['return_date']) && !empty($hr['return_time'])) ? strtotime($hr['return_date'] . ' ' . $hr['return_time']) : 0;
             $grace_ts = $promised_ts ? ($promised_ts + 3600) : 0;
             $actual_ts = !empty($hr['return_actual_time']) ? strtotime($hr['return_actual_time']) : 0;
@@ -367,6 +409,9 @@ if (!function_exists('renderRtPassRows')) {
                         <div>
                             <div style="font-weight:700;color:var(--text-heading);"><?php echo htmlspecialchars($hr['student_name']); ?></div>
                             <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($hr['reg_no']); ?> &middot; <?php echo htmlspecialchars($hr['department']); ?><?php if (!empty($hr['room_no'])): ?> &middot; Room: <?php echo htmlspecialchars($hr['room_no']); ?><?php endif; ?></div>
+                            <?php if ($advName !== ''): ?>
+                                <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;"><strong>Advisor:</strong> <?php echo htmlspecialchars($advName); ?></div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </td>
@@ -726,7 +771,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                     <?php if (!$requests)
                         echo "<tr><td colspan='7' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>"; ?>
                     <?php foreach ($requests as $row) {
-                        echo epassRenderWardenRow($row);
+                        echo epassRenderWardenRow($row, $advisorMap[(int)($row['cls_id'] ?? 0)] ?? '');
                     } ?>
                 </tbody>
             </table>
@@ -777,7 +822,12 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                     </div>
                                 </div>
                             </td>
-                            <td data-label="Dept &amp; Yr"><?php echo htmlspecialchars($lr['department']); ?> &middot; <?php echo htmlspecialchars($lr['current_year']); ?> Yr</td>
+                            <td data-label="Dept &amp; Yr">
+                                <div><?php echo htmlspecialchars($lr['department']); ?> &middot; <?php echo htmlspecialchars($lr['current_year']); ?> Yr</div>
+                                <?php $lrAdv = $advisorMap[(int)($lr['cls_id'] ?? 0)] ?? ''; if ($lrAdv !== ''): ?>
+                                    <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;"><strong>Advisor:</strong> <?php echo htmlspecialchars($lrAdv); ?></div>
+                                <?php endif; ?>
+                            </td>
                             <td data-label="Went Out"><?php echo safe_date('d M, h:i A', $lr['out_going_time']); ?></td>
                             <td data-label="Promised Return">
                                 <div><?php echo safe_date('d M, Y', $lr['return_date']) . ' &middot; ' . safe_date('h:i A', $lr['return_time']); ?></div>
@@ -866,7 +916,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                         </tr>
                     </thead>
                     <tbody id="rtArrivalTableBody">
-                        <?php renderRtPassRows($arrival_rows, 'No expected arrivals found for the selected date range.'); ?>
+                        <?php renderRtPassRows($arrival_rows, 'No expected arrivals found for the selected date range.', $advisorMap); ?>
                     </tbody>
                 </table>
             </section>
@@ -912,7 +962,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                         </tr>
                     </thead>
                     <tbody id="rtHistoryTableBody">
-                        <?php renderRtPassRows($history_rows, 'No past hostel e-pass records found.'); ?>
+                        <?php renderRtPassRows($history_rows, 'No past hostel e-pass records found.', $advisorMap); ?>
                     </tbody>
                 </table>
             </section>
