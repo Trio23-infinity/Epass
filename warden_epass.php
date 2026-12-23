@@ -248,16 +248,33 @@ $lateStmt->execute([$gender]);
 $late_requests = $lateStmt->fetchAll(PDO::FETCH_ASSOC);
 $late_count = count($late_requests);
 
-/* ================= PAST HISTORY SEARCH ================= */
+/* ================= PAST HISTORY SEARCH & DATE FILTER ================= */
+$today = date('Y-m-d');
+$parseHistDate = static function (?string $raw) use ($today): string {
+    $val = trim((string)$raw);
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $val) ? $val : $today;
+};
+$history_from = $parseHistDate($_GET['history_from'] ?? $today);
+$history_to   = $parseHistDate($_GET['history_to'] ?? $today);
+if ($history_from > $history_to) {
+    [$history_from, $history_to] = [$history_to, $history_from];
+}
 $history_q = trim((string)($_GET['history_q'] ?? ''));
-$histSql = "SELECT * FROM epass_hostel_request WHERE stu_hostel = 'Yes' AND stu_gender = ?";
-$histParams = [$gender];
+$histSql = "SELECT * FROM epass_hostel_request
+            WHERE stu_hostel = 'Yes'
+              AND stu_gender = ?
+              AND (
+                  (return_date BETWEEN ? AND ?)
+                  OR (DATE(return_actual_time) BETWEEN ? AND ?)
+                  OR (out_date BETWEEN ? AND ?)
+              )";
+$histParams = [$gender, $history_from, $history_to, $history_from, $history_to, $history_from, $history_to];
 if ($history_q !== '') {
     $histSql .= " AND (reg_no LIKE ? OR student_name LIKE ? OR department LIKE ? OR room_no LIKE ?)";
     $like = '%' . $history_q . '%';
     array_push($histParams, $like, $like, $like, $like);
 }
-$histSql .= " ORDER BY id DESC LIMIT 60";
+$histSql .= " ORDER BY id DESC LIMIT 100";
 $histStmt = $conn->prepare($histSql);
 $histStmt->execute($histParams);
 $history_rows = $histStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -699,19 +716,27 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
             <section class="epass-card warden-toolbar">
                 <form method="GET" class="warden-filters" style="width:100%;">
                     <input type="hidden" name="tab" value="history">
-                    <div class="warden-filter-group" style="flex:1;min-width:260px;">
-                        <label class="warden-filter-label">Search Student Past E-Pass History</label>
+                    <div class="warden-filter-group" style="flex:1;min-width:220px;">
+                        <label class="warden-filter-label" for="historyQInput">Search Student Past E-Pass History</label>
                         <div class="epass-input-wrap">
                             <span class="epass-input-icon"><i data-lucide="search"></i></span>
-                            <input type="text" name="history_q" class="epass-input" value="<?php echo htmlspecialchars($history_q); ?>" placeholder="Enter Reg No, Student Name, Dept, or Room No...">
+                            <input type="text" id="historyQInput" name="history_q" class="epass-input" value="<?php echo htmlspecialchars($history_q); ?>" placeholder="Enter Reg No, Student Name, Dept, or Room No...">
                         </div>
                     </div>
-                    <div class="warden-filter-group" style="align-self:flex-end;">
-                        <button type="submit" class="epass-btn epass-btn-primary"><i data-lucide="search"></i> Search History</button>
+                    <div class="warden-filter-group">
+                        <label class="warden-filter-label" for="historyFromInput">From Date</label>
+                        <input type="date" id="historyFromInput" name="history_from" class="epass-input" value="<?php echo htmlspecialchars($history_from); ?>">
                     </div>
-                    <?php if ($history_q !== ''): ?>
+                    <div class="warden-filter-group">
+                        <label class="warden-filter-label" for="historyToInput">To Date</label>
+                        <input type="date" id="historyToInput" name="history_to" class="epass-input" value="<?php echo htmlspecialchars($history_to); ?>">
+                    </div>
                     <div class="warden-filter-group" style="align-self:flex-end;">
-                        <a href="warden_epass.php?tab=history" class="epass-btn epass-btn-secondary">Clear</a>
+                        <button type="submit" class="epass-btn epass-btn-primary"><i data-lucide="search"></i> Filter History</button>
+                    </div>
+                    <?php if ($history_q !== '' || $history_from !== $today || $history_to !== $today): ?>
+                    <div class="warden-filter-group" style="align-self:flex-end;">
+                        <a href="warden_epass.php?tab=history" class="epass-btn epass-btn-secondary">Reset</a>
                     </div>
                     <?php endif; ?>
                 </form>
