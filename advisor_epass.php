@@ -418,6 +418,12 @@ if($row['advisor_status']==-1) $rejected[]=$row;
                     <i data-lucide="chart-column"></i>
                     <span>View Reports</span>
                 </a>
+                <?php if (!empty($_SESSION['hod_id'])): ?>
+                <a href="hod_epass.php" class="epass-btn epass-btn-ghost epass-btn-sm">
+                    <i data-lucide="shield-check"></i>
+                    <span>HOD View</span>
+                </a>
+                <?php endif; ?>
                 <a href="?logout=1" class="epass-btn epass-btn-danger epass-btn-sm epass-btn-logout">
                     <i data-lucide="log-out"></i>
                     <span>Logout</span>

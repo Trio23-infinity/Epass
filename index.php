@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         // 1. Check Student by stu_regno
-        $stmt = $conn->prepare("SELECT * FROM erp_student WHERE stu_regno = ? LIMIT 1");
+        $stmt = $conn->prepare("SELECT * FROM erp_student WHERE stu_regno = ? ORDER BY CASE WHEN LOWER(TRIM(COALESCE(stu_status,''))) = 'active' THEN 0 WHEN LOWER(TRIM(COALESCE(stu_status,''))) NOT IN ('discontinued','dropout') THEN 1 ELSE 2 END ASC LIMIT 1");
         $stmt->execute([$login_id]);
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
 

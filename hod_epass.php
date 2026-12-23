@@ -50,11 +50,11 @@ function buildHodCondition(string $dept): array {
     $match_arr = [$dept];
     $upper = strtoupper($dept);
     if ($upper === 'CSE') {
-        $match_arr = ['CSE', 'B.E. Computer Science and Engineering', 'M.E. Computer Science', 'M.E. Computer Science & Engineering'];
+        $match_arr = ['CSE', 'B.E. Computer Science and Engineering', 'M.E. Computer Science', 'M.E. Computer Science & Engineering', 'M.E. Computer Engineering'];
     } elseif ($upper === 'ECE') {
-        $match_arr = ['ECE', 'B.E. Electronics and Communication Engineering', 'M.E. Applied Electronics'];
+        $match_arr = ['ECE', 'B.E. Electronics and Communication Engineering', 'M.E. Applied Electronics', 'M.E. Applied Electronic Engineering'];
     } elseif ($upper === 'EEE') {
-        $match_arr = ['EEE', 'B.E. Electrical and Electronics Engineering', 'M.E. Applied Power System Engineering'];
+        $match_arr = ['EEE', 'B.E. Electrical and Electronics Engineering', 'M.E. Applied Power System Engineering', 'M.E. Power System and Engineering'];
     } elseif ($upper === 'MECH') {
         $match_arr = ['MECH', 'B.E. Mechanical Engineering'];
     } elseif ($upper === 'CIVIL') {
@@ -144,7 +144,7 @@ if (isset($_GET['ajax_action'])) {
                                 <?php } ?>
                             </div>
                         </td>
-                        <td data-label="Out Time"><?php echo safe_date('h:i A', $r['out_time']); ?></td>
+                        <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
                         <td data-label="Action">
                             <div class="hod-actions">
                                 <?php $compId = htmlspecialchars($r['req_table'] . ':' . $r['id']); ?>
@@ -504,6 +504,12 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                     <i data-lucide="chart-column"></i>
                     <span>View Reports</span>
                 </a>
+                <?php if (!empty($_SESSION['advisor_id'])): ?>
+                <a href="advisor_epass.php" class="epass-btn epass-btn-ghost epass-btn-sm">
+                    <i data-lucide="users"></i>
+                    <span>Advisor View</span>
+                </a>
+                <?php endif; ?>
                 <a href="?logout=1" class="epass-btn epass-btn-danger epass-btn-sm epass-btn-logout">
                     <i data-lucide="log-out"></i>
                     <span>Logout</span>
@@ -638,7 +644,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                             <?php } ?>
                                         </div>
                                     </td>
-                                    <td data-label="Out Time"><?php echo safe_date('h:i A', $r['out_time']); ?></td>
+                                    <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
                                     <td data-label="Action">
                                         <div class="hod-actions">
                                             <?php $compId = htmlspecialchars($r['req_table'] . ':' . $r['id']); ?>

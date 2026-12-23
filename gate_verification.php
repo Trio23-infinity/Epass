@@ -184,28 +184,40 @@ if (isset($_GET['reg_no'])) {
     
     try {
         // Hosteller auto-return: if outgoing time was tracked >= 5 minutes ago and return_status = 0,
-        // tapping/scanning the same Reg No automatically records incoming time (hostellers only).
+        // tapping/scanning the same Reg No automatically records incoming time (hostellers only),
+        // unless the student already has a newer unverified active pass waiting for exit.
         if (!isset($_GET['verified']) && !isset($_GET['returned']) && $reg_no !== '') {
-            $autoRetStmt = $conn->prepare("
-                SELECT * FROM epass_hostel_request
-                WHERE reg_no = ?
-                  AND LOWER(TRIM(COALESCE(stu_hostel, ''))) = 'yes'
-                  AND principal_status = 1
-                  AND cancel_status = 0
-                  AND final_verified_status > 0
-                  AND out_going_time IS NOT NULL
-                  AND return_status = 0
-                ORDER BY id DESC LIMIT 1
+            $unionSqlCheck = epassUnionSubquery();
+            $hasNewUnverified = $conn->prepare("
+                SELECT 1 FROM $unionSqlCheck AS r
+                WHERE reg_no = ? AND principal_status = 1 AND cancel_status = 0
+                  AND final_verified_status = 0
+                  AND TIMESTAMPDIFF(SECOND, CONCAT(out_date, ' ', out_time), NOW()) <= 3600
+                LIMIT 1
             ");
-            $autoRetStmt->execute([$reg_no]);
-            $autoRetRow = $autoRetStmt->fetch(PDO::FETCH_ASSOC);
-            if ($autoRetRow) {
-                $outTs = strtotime((string)$autoRetRow['out_going_time']);
-                if ($outTs !== false && (time() - $outTs) >= 300) {
-                    $nowStr = date("Y-m-d H:i:s");
-                    if (epassRecordHostelReturn($conn, $autoRetRow, $nowStr)) {
-                        header("Location: gate_verification.php?returned=1&reg_no=" . urlencode($reg_no));
-                        exit;
+            $hasNewUnverified->execute([$reg_no]);
+            if (!$hasNewUnverified->fetchColumn()) {
+                $autoRetStmt = $conn->prepare("
+                    SELECT * FROM epass_hostel_request
+                    WHERE reg_no = ?
+                      AND LOWER(TRIM(COALESCE(stu_hostel, ''))) = 'yes'
+                      AND principal_status = 1
+                      AND cancel_status = 0
+                      AND final_verified_status > 0
+                      AND out_going_time IS NOT NULL
+                      AND return_status = 0
+                    ORDER BY id DESC LIMIT 1
+                ");
+                $autoRetStmt->execute([$reg_no]);
+                $autoRetRow = $autoRetStmt->fetch(PDO::FETCH_ASSOC);
+                if ($autoRetRow) {
+                    $outTs = strtotime((string)$autoRetRow['out_going_time']);
+                    if ($outTs !== false && (time() - $outTs) >= 300) {
+                        $nowStr = date("Y-m-d H:i:s");
+                        if (epassRecordHostelReturn($conn, $autoRetRow, $nowStr)) {
+                            header("Location: gate_verification.php?returned=1&reg_no=" . urlencode($reg_no));
+                            exit;
+                        }
                     }
                 }
             }
