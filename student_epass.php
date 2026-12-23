@@ -280,23 +280,23 @@ if (isset($_GET['ajax_action'])) {
                         </div>
                         <?php if ($is_hostel_sess): ?>
                         <div class="stu-section-box">
-                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details</div>
+                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details <span style="font-size:12px;font-weight:600;color:#dc2626;margin-left:6px;">(* Mandatory)</span></div>
                             <div class="stu-form-grid-3">
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No. <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
                                 </div>
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
                                 </div>
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="time" class="epass-input" name="return_time" required>
                                 </div>
                             </div>
                             <div class="stu-field" style="margin-bottom: 0;">
-                                <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
+                                <label class="stu-label"><i data-lucide="map-pin"></i> Address <span style="color:#dc2626;font-weight:700;">*</span></label>
                                 <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
                             </div>
                         </div>
@@ -377,23 +377,23 @@ if (isset($_GET['ajax_action'])) {
                         </div>
                         <?php if ($is_hostel_sess): ?>
                         <div class="stu-section-box">
-                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details</div>
+                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details <span style="font-size:12px;font-weight:600;color:#dc2626;margin-left:6px;">(* Mandatory)</span></div>
                             <div class="stu-form-grid-3">
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No. <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
                                 </div>
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
                                 </div>
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="time" class="epass-input" name="return_time" required>
                                 </div>
                             </div>
                             <div class="stu-field" style="margin-bottom: 0;">
-                                <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
+                                <label class="stu-label"><i data-lucide="map-pin"></i> Address <span style="color:#dc2626;font-weight:700;">*</span></label>
                                 <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
                             </div>
                         </div>
@@ -498,8 +498,8 @@ if($is_logged_in && isset($_POST['apply'])){
             header("Location: student_epass.php");
             exit;
         }
-        if (strtotime($return_date) < strtotime($date)) {
-            $_SESSION['msg'] = "Return date cannot be earlier than Out date!";
+        if (strtotime($return_date) < strtotime($date) || ($return_date === $date && strtotime("$return_date $return_time") < strtotime("$date $time"))) {
+            $_SESSION['msg'] = "Return date/time cannot be earlier than Out date/time!";
             $_SESSION['type'] = "danger";
             header("Location: student_epass.php");
             exit;
@@ -1190,23 +1190,23 @@ if ($is_logged_in) {
 
                         <?php if ($is_hostel): ?>
                         <div class="stu-section-box">
-                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details</div>
+                            <div class="stu-section-title"><i data-lucide="building-2"></i> Hostel &amp; Return Details <span style="font-size:12px;font-weight:600;color:#dc2626;margin-left:6px;">(* Mandatory)</span></div>
                             <div class="stu-form-grid-3">
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No.</label>
+                                    <label class="stu-label"><i data-lucide="bed-double"></i> Room No. <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="text" class="epass-input" name="room_no" placeholder="e.g. B-204" required>
                                 </div>
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date</label>
+                                    <label class="stu-label"><i data-lucide="calendar-days"></i> Return Date <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="date" class="epass-input" name="return_date" min="<?= date('Y-m-d') ?>" required>
                                 </div>
                                 <div class="stu-field">
-                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time</label>
+                                    <label class="stu-label"><i data-lucide="clock-3"></i> Return Time <span style="color:#dc2626;font-weight:700;">*</span></label>
                                     <input type="time" class="epass-input" name="return_time" required>
                                 </div>
                             </div>
                             <div class="stu-field" style="margin-bottom: 0;">
-                                <label class="stu-label"><i data-lucide="map-pin"></i> Address</label>
+                                <label class="stu-label"><i data-lucide="map-pin"></i> Address <span style="color:#dc2626;font-weight:700;">*</span></label>
                                 <textarea class="epass-textarea" name="address" rows="2" placeholder="Enter destination / home address..." required></textarea>
                             </div>
                         </div>

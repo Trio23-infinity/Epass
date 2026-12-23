@@ -15,6 +15,119 @@ if (!function_exists('safe_date')) {
 }
 date_default_timezone_set('Asia/Kolkata');
 
+if (!function_exists('epassFormatHostelDuration')) {
+    function epassFormatHostelDuration(?string $outDate, ?string $outTime, ?string $retDate, ?string $retTime): string
+    {
+        if (empty($outDate) || empty($retDate)) {
+            return '';
+        }
+        try {
+            $d1 = new DateTime(substr($outDate, 0, 10));
+            $d2 = new DateTime(substr($retDate, 0, 10));
+            $days = (int)$d1->diff($d2)->format('%r%a');
+            if ($days < 0) {
+                return '';
+            }
+            if ($days === 0) {
+                if (!empty($outTime) && !empty($retTime)) {
+                    $t1 = strtotime($outDate . ' ' . $outTime);
+                    $t2 = strtotime($retDate . ' ' . $retTime);
+                    if ($t1 && $t2 && $t2 > $t1) {
+                        $hrs = round(($t2 - $t1) / 3600, 1);
+                        return 'Same Day (' . $hrs . 'h)';
+                    }
+                }
+                return 'Same Day';
+            }
+            return $days === 1 ? '1 Day' : $days . ' Days';
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+}
+
+if (!function_exists('epassRenderWardenRow')) {
+    function epassRenderWardenRow(array $row): string
+    {
+        $initials = strtoupper(substr(trim((string)$row['student_name']), 0, 2));
+        $duration = epassFormatHostelDuration($row['out_date'] ?? '', $row['out_time'] ?? '', $row['return_date'] ?? '', $row['return_time'] ?? '');
+        ob_start();
+        ?>
+                    <tr onclick="selectWardenRow(this)">
+                        <td data-label="Student">
+                            <div style="display:flex;align-items:flex-start;gap:10px;">
+                                <span class="epass-avatar" style="flex-shrink:0;"><?php echo htmlspecialchars($initials); ?></span>
+                                <div style="min-width:0;">
+                                    <div style="font-weight:700;color:var(--text-heading);"><?php echo htmlspecialchars($row['student_name']); ?></div>
+                                    <div style="font-size:12px;color:var(--text-secondary);display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px;">
+                                        <span><?php echo htmlspecialchars($row['reg_no']); ?></span>
+                                        <?php if (!empty($row['room_no'])): ?>
+                                            <span class="epass-badge epass-badge-neutral" style="font-size:11px;padding:2px 7px;">Room: <?php echo htmlspecialchars($row['room_no']); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if (!empty($row['address'])): ?>
+                                        <div style="font-size:12px;color:var(--text-muted);margin-top:3px;line-height:1.35;">
+                                            <i data-lucide="map-pin" style="width:12px;height:12px;vertical-align:-2px;"></i> <?php echo htmlspecialchars($row['address']); ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Reg No"><?php echo htmlspecialchars($row['reg_no']); ?></td>
+                        <td data-label="Dept &amp; Year"><?php echo htmlspecialchars($row['department'] . " - Yr " . $row['current_year']); ?></td>
+                        <td data-label="Purpose">
+                            <?php
+                            if (strpos((string)$row['purpose'], '[EMERGENCY]') !== false) {
+                                echo '<span class="epass-badge epass-badge-danger"><i data-lucide="triangle-alert"></i> ' . htmlspecialchars($row['purpose']) . '</span>';
+                            } else {
+                                echo htmlspecialchars($row['purpose']);
+                            }
+                            ?>
+                        </td>
+                        <td data-label="Out &amp; Return">
+                            <div style="display:flex;flex-direction:column;gap:3px;font-size:12.5px;">
+                                <div><strong style="color:var(--text-secondary);">Out:</strong> <?php echo htmlspecialchars($row['out_date']) . " · " . safe_date('h:i A', $row['out_time']); ?></div>
+                                <?php if (!empty($row['return_date'])): ?>
+                                    <div><strong style="color:var(--text-secondary);">Return:</strong> <?php echo htmlspecialchars($row['return_date']) . (!empty($row['return_time']) ? " · " . safe_date('h:i A', $row['return_time']) : ''); ?></div>
+                                <?php endif; ?>
+                                <?php if ($duration !== ''): ?>
+                                    <div style="margin-top:2px;">
+                                        <span class="epass-badge epass-badge-info" style="font-size:11px;padding:2px 8px;">
+                                            <i data-lucide="calendar-range" style="width:12px;height:12px;"></i> <?php echo htmlspecialchars($duration); ?>
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+                        <td data-label="Parent Contact">
+                            <div class="warden-contacts">
+                                <?php if (!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated') { ?>
+                                    <a href="tel:<?php echo htmlspecialchars($row['student_father_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> F: <?php echo htmlspecialchars($row['student_father_no']); ?></a>
+                                <?php } else { ?>
+                                    <span class="muted-na">F: N/A</span>
+                                <?php } ?>
+                                <?php if (!empty($row['mother_no']) && $row['mother_no'] != 'Number Not Updated') { ?>
+                                    <a href="tel:<?php echo htmlspecialchars($row['mother_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> M: <?php echo htmlspecialchars($row['mother_no']); ?></a>
+                                <?php } else { ?>
+                                    <span class="muted-na">M: N/A</span>
+                                <?php } ?>
+                                <?php if (!empty($row['changed_number'])) { ?>
+                                    <a href="tel:<?php echo htmlspecialchars($row['changed_number']); ?>" class="epass-phone-link alt"><i data-lucide="phone"></i> Alt: <?php echo htmlspecialchars($row['changed_number']); ?></a>
+                                <?php } ?>
+                            </div>
+                        </td>
+                        <td data-label="Action">
+                            <div class="warden-actions">
+                                <button type="button" onclick="event.stopPropagation(); openApproveModal(<?php echo $row['id']; ?>)" class="epass-btn epass-btn-primary epass-btn-sm"><i data-lucide="check"></i> Approve</button>
+                                <button type="button" onclick="event.stopPropagation(); openRejectModal(<?php echo $row['id']; ?>)" class="epass-btn epass-btn-danger epass-btn-sm"><i data-lucide="x"></i> Reject</button>
+                            </div>
+                        </td>
+                    </tr>
+        <?php
+        return ob_get_clean();
+    }
+}
+
 /* ================= AJAX HANDLER ================= */
 if (isset($_GET['ajax_action'])) {
     header('Content-Type: application/json');
@@ -52,56 +165,8 @@ if (isset($_GET['ajax_action'])) {
                 if (!$requests)
                     echo "<tr><td colspan='7' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>";
                 foreach ($requests as $row) {
-                    $initials = strtoupper(substr(trim($row['student_name']), 0, 2));
-                ?>
-                    <tr onclick="selectWardenRow(this)">
-                        <td data-label="Student">
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <span class="epass-avatar"><?php echo htmlspecialchars($initials); ?></span>
-                                <div>
-                                    <div style="font-weight:700;color:var(--text-heading);"><?php echo htmlspecialchars($row['student_name']); ?></div>
-                                    <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($row['reg_no']); ?><?php if (!empty($row['room_no'])): ?> &middot; Room: <?php echo htmlspecialchars($row['room_no']); ?><?php endif; ?></div>
-                                    <?php if (!empty($row['address'])): ?><div style="font-size:11.5px;color:var(--text-muted);"><?php echo htmlspecialchars($row['address']); ?></div><?php endif; ?>
-                                </div>
-                            </div>
-                        </td>
-                        <td data-label="Reg No"><?php echo htmlspecialchars($row['reg_no']); ?></td>
-                        <td data-label="Dept / Year"><?php echo htmlspecialchars($row['department'] . " - Yr " . $row['current_year']); ?></td>
-                        <td data-label="Purpose">
-                            <?php
-                            if (strpos($row['purpose'], '[EMERGENCY]') !== false) {
-                                echo '<span class="epass-badge epass-badge-danger"><i data-lucide="triangle-alert"></i> ' . htmlspecialchars($row['purpose']) . '</span>';
-                            } else {
-                                echo htmlspecialchars($row['purpose']);
-                            }
-                            ?>
-                        </td>
-                        <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date']) . " · " . safe_date('h:i A', $row['out_time']); ?></td>
-                        <td data-label="Parent Contact">
-                            <div class="warden-contacts">
-                                <?php if (!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated') { ?>
-                                    <a href="tel:<?php echo htmlspecialchars($row['student_father_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> F: <?php echo htmlspecialchars($row['student_father_no']); ?></a>
-                                <?php } else { ?>
-                                    <span class="muted-na">F: N/A</span>
-                                <?php } ?>
-                                <?php if (!empty($row['mother_no']) && $row['mother_no'] != 'Number Not Updated') { ?>
-                                    <a href="tel:<?php echo htmlspecialchars($row['mother_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> M: <?php echo htmlspecialchars($row['mother_no']); ?></a>
-                                <?php } else { ?>
-                                    <span class="muted-na">M: N/A</span>
-                                <?php } ?>
-                                <?php if (!empty($row['changed_number'])) { ?>
-                                    <a href="tel:<?php echo htmlspecialchars($row['changed_number']); ?>" class="epass-phone-link alt"><i data-lucide="phone"></i> Alt: <?php echo htmlspecialchars($row['changed_number']); ?></a>
-                                <?php } ?>
-                            </div>
-                        </td>
-                        <td data-label="Action">
-                            <div class="warden-actions">
-                                <button type="button" onclick="event.stopPropagation(); openApproveModal(<?php echo $row['id']; ?>)" class="epass-btn epass-btn-primary epass-btn-sm"><i data-lucide="check"></i> Approve</button>
-                                <button type="button" onclick="event.stopPropagation(); openRejectModal(<?php echo $row['id']; ?>)" class="epass-btn epass-btn-danger epass-btn-sm"><i data-lucide="x"></i> Reject</button>
-                            </div>
-                        </td>
-                    </tr>
-                <?php }
+                    echo epassRenderWardenRow($row);
+                }
                 $requests_html = ob_get_clean();
 
                 $max_id = 0;
@@ -685,7 +750,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                         <th>Reg No</th>
                         <th>Dept &amp; Year</th>
                         <th>Purpose</th>
-                        <th>Outgoing Time</th>
+                        <th>Out &amp; Return</th>
                         <th>Parent Contact</th>
                         <th>Action</th>
                     </tr>
@@ -694,55 +759,8 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                     <?php if (!$requests)
                         echo "<tr><td colspan='7' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>"; ?>
                     <?php foreach ($requests as $row) {
-                        $initials = strtoupper(substr(trim($row['student_name']), 0, 2));
-                    ?>
-                        <tr onclick="selectWardenRow(this)">
-                            <td data-label="Student">
-                                <div style="display:flex;align-items:center;gap:10px;">
-                                    <span class="epass-avatar"><?php echo htmlspecialchars($initials); ?></span>
-                                    <div>
-                                        <div style="font-weight:700;color:var(--text-heading);"><?php echo htmlspecialchars($row['student_name']); ?></div>
-                                        <div style="font-size:12px;color:var(--text-secondary);"><?php echo htmlspecialchars($row['reg_no']); ?></div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td data-label="Reg No"><?php echo htmlspecialchars($row['reg_no']); ?></td>
-                            <td data-label="Dept / Year"><?php echo htmlspecialchars($row['department'] . " - Yr " . $row['current_year']); ?></td>
-                            <td data-label="Purpose">
-                                <?php
-                                if (strpos($row['purpose'], '[EMERGENCY]') !== false) {
-                                    echo '<span class="epass-badge epass-badge-danger"><i data-lucide="triangle-alert"></i> ' . htmlspecialchars($row['purpose']) . '</span>';
-                                } else {
-                                    echo htmlspecialchars($row['purpose']);
-                                }
-                                ?>
-                            </td>
-                            <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date']) . " · " . safe_date('h:i A', $row['out_time']); ?></td>
-                            <td data-label="Parent Contact">
-                                <div class="warden-contacts">
-                                    <?php if (!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated') { ?>
-                                        <a href="tel:<?php echo htmlspecialchars($row['student_father_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> F: <?php echo htmlspecialchars($row['student_father_no']); ?></a>
-                                    <?php } else { ?>
-                                        <span class="muted-na">F: N/A</span>
-                                    <?php } ?>
-                                    <?php if (!empty($row['mother_no']) && $row['mother_no'] != 'Number Not Updated') { ?>
-                                        <a href="tel:<?php echo htmlspecialchars($row['mother_no']); ?>" class="epass-phone-link"><i data-lucide="phone"></i> M: <?php echo htmlspecialchars($row['mother_no']); ?></a>
-                                    <?php } else { ?>
-                                        <span class="muted-na">M: N/A</span>
-                                    <?php } ?>
-                                    <?php if (!empty($row['changed_number'])) { ?>
-                                        <a href="tel:<?php echo htmlspecialchars($row['changed_number']); ?>" class="epass-phone-link alt"><i data-lucide="phone"></i> Alt: <?php echo htmlspecialchars($row['changed_number']); ?></a>
-                                    <?php } ?>
-                                </div>
-                            </td>
-                            <td data-label="Action">
-                                <div class="warden-actions">
-                                    <button type="button" onclick="event.stopPropagation(); openApproveModal(<?php echo $row['id']; ?>)" class="epass-btn epass-btn-primary epass-btn-sm"><i data-lucide="check"></i> Approve</button>
-                                    <button type="button" onclick="event.stopPropagation(); openRejectModal(<?php echo $row['id']; ?>)" class="epass-btn epass-btn-danger epass-btn-sm"><i data-lucide="x"></i> Reject</button>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php } ?>
+                        echo epassRenderWardenRow($row);
+                    } ?>
                 </tbody>
             </table>
         </section>
