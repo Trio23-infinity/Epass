@@ -835,19 +835,16 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                         <label class="warden-filter-label" for="arrivalQInput">Search Expected Arrivals</label>
                         <div class="epass-input-wrap">
                             <span class="epass-input-icon"><i data-lucide="search"></i></span>
-                            <input type="text" id="arrivalQInput" name="arrival_q" class="epass-input" value="<?php echo htmlspecialchars($arrival_q); ?>" placeholder="Enter Reg No, Student Name, Dept, or Room No...">
+                            <input type="text" id="arrivalQInput" name="arrival_q" class="epass-input" value="<?php echo htmlspecialchars($arrival_q); ?>" placeholder="Type Reg No, Student Name, Dept, or Room No..." oninput="filterRtArrivalTable()">
                         </div>
                     </div>
                     <div class="warden-filter-group">
                         <label class="warden-filter-label" for="arrivalFromInput">From Date</label>
-                        <input type="date" id="arrivalFromInput" name="arrival_from" class="epass-input" value="<?php echo htmlspecialchars($arrival_from); ?>">
+                        <input type="date" id="arrivalFromInput" name="arrival_from" class="epass-input" value="<?php echo htmlspecialchars($arrival_from); ?>" onchange="this.form.submit()">
                     </div>
                     <div class="warden-filter-group">
                         <label class="warden-filter-label" for="arrivalToInput">To Date</label>
-                        <input type="date" id="arrivalToInput" name="arrival_to" class="epass-input" value="<?php echo htmlspecialchars($arrival_to); ?>">
-                    </div>
-                    <div class="warden-filter-group" style="align-self:flex-end;">
-                        <button type="submit" class="epass-btn epass-btn-primary"><i data-lucide="search"></i> Filter Arrivals</button>
+                        <input type="date" id="arrivalToInput" name="arrival_to" class="epass-input" value="<?php echo htmlspecialchars($arrival_to); ?>" onchange="this.form.submit()">
                     </div>
                     <div class="warden-filter-group" style="align-self:flex-end;">
                         <button type="button" onclick="downloadArrivalPDF()" class="epass-btn epass-btn-secondary"><i data-lucide="file-down"></i> Download PDF</button>
@@ -882,7 +879,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                             <th>Status</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="rtArrivalTableBody">
                         <?php renderRtPassRows($arrival_rows, 'No expected arrivals found for the selected date range.'); ?>
                     </tbody>
                 </table>
@@ -1058,6 +1055,14 @@ function filterWardenTable() {
     });
 }
 
+function filterRtArrivalTable() {
+    const q = (document.getElementById('arrivalQInput')?.value || '').toLowerCase().trim();
+    document.querySelectorAll('#rtArrivalTableBody tr').forEach(tr => {
+        if (!q) { tr.style.display = ''; return; }
+        tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
 function filterRtHistoryTable() {
     const q = (document.getElementById('historyQInput')?.value || '').toLowerCase().trim();
     document.querySelectorAll('#rtHistoryTableBody tr').forEach(tr => {
@@ -1078,6 +1083,9 @@ function downloadArrivalPDF() {
     const clone = source.cloneNode(true);
     clone.classList.remove('epass-table-wrap');
     clone.style.cssText = 'background:#ffffff;border:none;box-shadow:none;border-radius:0;overflow:visible;margin:0;padding:0;width:100%;';
+    clone.querySelectorAll('tbody tr').forEach(tr => {
+        if (tr.style.display === 'none') tr.remove();
+    });
     const hdr = clone.querySelector('#arrivalPdfHeader');
     if (hdr) hdr.style.display = 'block';
     const tbl = clone.querySelector('table');
