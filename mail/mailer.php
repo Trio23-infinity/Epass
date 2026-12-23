@@ -97,20 +97,35 @@ function sendSmtpMail($recipients, string $subject, string $htmlBody, array $inl
     [$ok, $resp] = $cmd('DATA', [354]);
     if (!$ok) { fclose($sock); return ['ok' => false, 'error' => "DATA failed: $resp"]; }
 
-    $boundary = '=_epass_' . bin2hex(random_bytes(12));
+    $relBoundary = '=_epass_rel_' . bin2hex(random_bytes(10));
+    $altBoundary = '=_epass_alt_' . bin2hex(random_bytes(10));
+    $msgId = '<epass.' . bin2hex(random_bytes(8)) . '.' . time() . '@grace.edu.in>';
+    $plainText = trim(preg_replace("/[ \t]+/", " ", html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>', '</tr>', '</div>'], "\n", $htmlBody)), ENT_QUOTES, 'UTF-8')));
+    $plainText = preg_replace("/\n{3,}/", "\n\n", $plainText);
+
     $headers = [
         'Date: ' . date('r'),
+        'Message-ID: ' . $msgId,
         'From: ' . EPASS_SMTP_FROM_NAME . ' <' . EPASS_SMTP_USER . '>',
+        'Reply-To: ' . EPASS_SMTP_FROM_NAME . ' <' . EPASS_SMTP_USER . '>',
         'To: ' . implode(', ', $toList),
         'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
         'MIME-Version: 1.0',
-        'Content-Type: multipart/related; boundary="' . $boundary . '"',
+        'X-Mailer: Grace-EPass-Portal',
+        'Content-Type: multipart/related; boundary="' . $relBoundary . '"',
     ];
 
-    $body = "--$boundary\r\n"
+    $body = "--$relBoundary\r\n"
+          . "Content-Type: multipart/alternative; boundary=\"$altBoundary\"\r\n\r\n"
+          . "--$altBoundary\r\n"
+          . "Content-Type: text/plain; charset=UTF-8\r\n"
+          . "Content-Transfer-Encoding: base64\r\n\r\n"
+          . chunk_split(base64_encode($plainText)) . "\r\n"
+          . "--$altBoundary\r\n"
           . "Content-Type: text/html; charset=UTF-8\r\n"
           . "Content-Transfer-Encoding: base64\r\n\r\n"
-          . chunk_split(base64_encode($htmlBody)) . "\r\n";
+          . chunk_split(base64_encode($htmlBody)) . "\r\n"
+          . "--$altBoundary--\r\n";
 
     foreach ($inlineImages as $cid => $imgPath) {
         if (!file_exists($imgPath)) continue;
@@ -118,14 +133,14 @@ function sendSmtpMail($recipients, string $subject, string $htmlBody, array $inl
         if ($raw === false) continue;
         $ext = strtolower(pathinfo($imgPath, PATHINFO_EXTENSION));
         $mime = ($ext === 'jpg' || $ext === 'jpeg') ? 'image/jpeg' : 'image/png';
-        $body .= "--$boundary\r\n"
+        $body .= "--$relBoundary\r\n"
                . "Content-Type: $mime; name=\"" . basename($imgPath) . "\"\r\n"
                . "Content-Transfer-Encoding: base64\r\n"
                . "Content-ID: <$cid>\r\n"
                . "Content-Disposition: inline; filename=\"" . basename($imgPath) . "\"\r\n\r\n"
                . chunk_split(base64_encode($raw)) . "\r\n";
     }
-    $body .= "--$boundary--\r\n";
+    $body .= "--$relBoundary--\r\n";
 
     // Dot-stuff lines starting with '.'
     $rawMessage = implode("\r\n", $headers) . "\r\n\r\n" . $body;
