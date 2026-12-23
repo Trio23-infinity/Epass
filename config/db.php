@@ -358,5 +358,14 @@ if (!function_exists('epassUnionSubquery')) {
         }
         return '<span class="epass-duration-box"><i data-lucide="calendar-range" style="width:12px;height:12px;flex-shrink:0;"></i> ' . htmlspecialchars($label) . '</span>';
     }
+
+    function epassFormatStudentYear($year): string {
+        $y = (int)$year;
+        if ($y === 1) return '1st Year';
+        if ($y === 2) return '2nd Year';
+        if ($y === 3) return '3rd Year';
+        if ($y === 4) return '4th Year';
+        return $y > 0 ? ($y . 'th Year') : '';
+    }
 }
 ?>

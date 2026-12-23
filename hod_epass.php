@@ -775,7 +775,9 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                 <?php
                 foreach ($trackApproved as $a) {
                     $p_display = (strpos($a['purpose'], '[EMERGENCY]') !== false) ? "<strong style='color:var(--danger);'>" . htmlspecialchars($a['purpose']) . "</strong>" : htmlspecialchars($a['purpose']);
-                    echo "<div class='track-item'><strong>" . htmlspecialchars($a['student_name']) . "</strong> (" . htmlspecialchars($a['reg_no']) . ")<br><span style='color:var(--text-secondary);font-size:12.5px;'>Purpose: $p_display &middot; Remark: " . htmlspecialchars($a['hod_remark'] ?? 'Approved') . "</span></div>";
+                    $yrLabel = epassFormatStudentYear($a['current_year'] ?? 0);
+                    $yrText = $yrLabel !== '' ? " &middot; " . htmlspecialchars($yrLabel) : "";
+                    echo "<div class='track-item'><strong>" . htmlspecialchars($a['student_name']) . "</strong> (" . htmlspecialchars($a['reg_no']) . "$yrText)<br><span style='color:var(--text-secondary);font-size:12.5px;'>Purpose: $p_display &middot; Remark: " . htmlspecialchars($a['hod_remark'] ?? 'Approved') . "</span></div>";
                 }
                 if (!$trackApproved) echo "<div style='color:var(--text-muted);font-size:13px;padding:6px 0;'>None</div>";
                 ?>
@@ -783,7 +785,9 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                 <?php
                 foreach ($trackRejected as $r) {
                     $p_display = (strpos($r['purpose'], '[EMERGENCY]') !== false) ? "<strong style='color:var(--danger);'>" . htmlspecialchars($r['purpose']) . "</strong>" : htmlspecialchars($r['purpose']);
-                    echo "<div class='track-item'><strong>" . htmlspecialchars($r['student_name']) . "</strong> (" . htmlspecialchars($r['reg_no']) . ")<br><span style='color:var(--text-secondary);font-size:12.5px;'>Purpose: $p_display &middot; Reason: " . htmlspecialchars($r['rejected_reason'] ?? 'Rejected') . "</span></div>";
+                    $yrLabel = epassFormatStudentYear($r['current_year'] ?? 0);
+                    $yrText = $yrLabel !== '' ? " &middot; " . htmlspecialchars($yrLabel) : "";
+                    echo "<div class='track-item'><strong>" . htmlspecialchars($r['student_name']) . "</strong> (" . htmlspecialchars($r['reg_no']) . "$yrText)<br><span style='color:var(--text-secondary);font-size:12.5px;'>Purpose: $p_display &middot; Reason: " . htmlspecialchars($r['rejected_reason'] ?? 'Rejected') . "</span></div>";
                 }
                 if (!$trackRejected) echo "<div style='color:var(--text-muted);font-size:13px;padding:6px 0;'>None</div>";
                 ?>
