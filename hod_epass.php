@@ -19,7 +19,7 @@ function getHodProfileCached(PDO $conn, string $facultyId): ?array {
     if (isset($_SESSION['hod_profile'][$facultyId])) {
         return $_SESSION['hod_profile'][$facultyId];
     }
-    $stmt = $conn->prepare("SELECT f_fname,f_lname,f_dept,f_designation,f_role FROM erp_faculty WHERE f_id=? LIMIT 1");
+    $stmt = $conn->prepare("SELECT f_fname,f_lname,f_dept,f_designation,f_role,f_status FROM erp_faculty WHERE f_id=? LIMIT 1");
     $stmt->execute([$facultyId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($row) {
@@ -234,7 +234,7 @@ if (empty($_SESSION['hod_id'])) {
 $faculty_id = $_SESSION['hod_id'];
 $hod = getHodProfileCached($conn, $faculty_id);
 
-if (!$hod || ($hod['f_designation'] != 'HOD' && $hod['f_role'] != 1)) {
+if (!$hod || !epassIsHod($hod)) {
     unset($_SESSION['hod_id'], $_SESSION['hod_profile'][$faculty_id]);
     header("Location: index.php");
     exit;

@@ -69,11 +69,11 @@ function getEpassApproverNames(PDO $conn, array $request): array {
             "SELECT f_id, f_fname, f_lname, f_designation, f_dept, f_role, cls_id
              FROM erp_faculty
              WHERE f_id != 'TESTEPASS'
-               AND LOWER(TRIM(COALESCE(f_status, 'Active'))) NOT IN ('discontinued', 'inactive')
+               AND LOWER(TRIM(COALESCE(f_status, ''))) = 'active'
                AND (
                    f_id IN (?, 'headwarden')
                    OR cls_id = ?
-                   OR f_designation IN ('Principal', 'HOD', 'Head warden')
+                   OR f_designation IN ('Principal', 'HOD', 'Head warden', 'Deputy Warden')
                    OR f_role = 1
                )
              ORDER BY f_id ASC"
@@ -98,7 +98,7 @@ function getEpassApproverNames(PDO $conn, array $request): array {
             if ($clsId > 0 && (int)($row['cls_id'] ?? 0) === $clsId) {
                 $advList[] = $full;
             }
-            if ($headWardenName === '' && ($fid === 'headwarden' || strcasecmp($desig, 'Head warden') === 0)) {
+            if ($headWardenName === '' && ($fid === 'headwarden' || strcasecmp($desig, 'Head warden') === 0 || strcasecmp($desig, 'Deputy Warden') === 0)) {
                 $headWardenName = $full;
             }
             if ($principalName === '' && $desig === 'Principal') {
@@ -162,7 +162,7 @@ function renderTimelineItems(array $request, bool $is_hostel, array $approvers, 
     ];
     $isBoysHostel = $is_hostel && strcasecmp(trim((string)($request['stu_gender'] ?? '')), 'Male') === 0;
     $stages[] = [
-        'label' => $isBoysHostel ? 'Head Warden' : 'Principal',
+        'label' => $isBoysHostel ? 'Deputy Warden' : 'Principal',
         'faculty' => $approvers['principal'] ?? '',
         'done' => ($request['principal_status'] == 1),
         'rej' => ($request['principal_status'] == -1),
@@ -239,7 +239,7 @@ if (isset($_GET['ajax_action'])) {
                     if($request['warden_status'] == -1) { $rej_by = "RT"; $rej_reason = $request['rejected_reason']; }
                     elseif($request['advisor_status'] == -1) { $rej_by = "Advisor"; $rej_reason = $request['rejected_reason']; }
                     elseif($request['hod_status'] == -1) { $rej_by = "HOD"; $rej_reason = $request['rejected_reason']; }
-                    elseif($request['principal_status'] == -1) { $rej_by = ($is_hostel && strcasecmp(trim((string)($request['stu_gender'] ?? '')), 'Male') === 0) ? "Head Warden" : "Principal"; $rej_reason = $request['rejected_reason']; }
+                    elseif($request['principal_status'] == -1) { $rej_by = ($is_hostel && strcasecmp(trim((string)($request['stu_gender'] ?? '')), 'Male') === 0) ? "Deputy Warden" : "Principal"; $rej_reason = $request['rejected_reason']; }
                 ?>
                 <div class="stu-reject-banner">
                     <div class="stu-reject-title"><i data-lucide="circle-x"></i> Rejected by: <?= htmlspecialchars($rej_by) ?></div>
@@ -616,7 +616,7 @@ if ($is_logged_in) {
         if($request['warden_status']==-1){ $rejected=true; $rejected_by="RT"; }
         elseif($request['advisor_status']==-1){ $rejected=true; $rejected_by="Advisor"; }
         elseif($request['hod_status']==-1){ $rejected=true; $rejected_by="HOD"; }
-        elseif($request['principal_status']==-1){ $rejected=true; $rejected_by=($is_hostel && strcasecmp(trim((string)($request['stu_gender'] ?? '')), 'Male') === 0) ? "Head Warden" : "Principal"; }
+        elseif($request['principal_status']==-1){ $rejected=true; $rejected_by=($is_hostel && strcasecmp(trim((string)($request['stu_gender'] ?? '')), 'Male') === 0) ? "Deputy Warden" : "Principal"; }
         $rejected_reason = $request['rejected_reason'] ?? '';
     }
 

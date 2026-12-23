@@ -54,9 +54,9 @@ elseif (isset($_SESSION['faculty_id'])) {
         $role_label     = 'Gate Staff';
     }
 }
-// Head Warden
+// Deputy Warden
 elseif (isset($_SESSION['head_warden_id'])) {
-    $role_label  = 'Head Warden';
+    $role_label  = 'Deputy Warden';
 }
 // Principal
 elseif (isset($_SESSION['principal_id'])) {
@@ -674,7 +674,7 @@ function getStatusBadge($status, $specific_date = null) {
                             </td>
                             <td data-label="<?php echo $filter_stu_type === 'dayscholar' ? 'Principal' : 'Final Approval'; ?>">
                                 <?php
-                                    $final_role = ($is_h_row && $is_m_row) ? 'Head Warden' : 'Principal';
+                                    $final_role = ($is_h_row && $is_m_row) ? 'Deputy Warden' : 'Principal';
                                     echo getStatusBadge($row['principal_status'], $row['principal_action_date']);
                                     echo '<br><span style="color:var(--text-secondary);font-size:10px;font-weight:600;">(' . $final_role . ')</span>';
                                     if ($row['cancel_status'] == 1) {

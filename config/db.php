@@ -142,10 +142,35 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (!function_exists('epassIsActiveStatus')) {
+    function epassIsActiveStatus(?string $status): bool {
+        return strcasecmp(trim((string)$status), 'Active') === 0;
+    }
+}
+
+if (!function_exists('epassIsHod')) {
+    function epassIsHod(array $fac): bool {
+        return epassIsActiveStatus($fac['f_status'] ?? '')
+            && strcasecmp(trim((string)($fac['f_designation'] ?? '')), 'HOD') === 0;
+    }
+}
+
+if (!function_exists('epassIsDeputyWarden')) {
+    function epassIsDeputyWarden(array $fac): bool {
+        if (!epassIsActiveStatus($fac['f_status'] ?? '')) {
+            return false;
+        }
+        $fid = strtolower(trim((string)($fac['f_id'] ?? '')));
+        $desig = strtolower(trim((string)($fac['f_designation'] ?? '')));
+        return $fid === 'headwarden'
+            || $desig === 'deputy warden'
+            || $desig === 'head warden';
+    }
+}
+
 if (!function_exists('epassIsPrincipal')) {
     function epassIsPrincipal(array $fac): bool {
-        $isHeadWarden = (($fac['f_id'] ?? '') === 'headwarden' || strcasecmp(trim((string)($fac['f_designation'] ?? '')), 'Head warden') === 0);
-        if ($isHeadWarden) {
+        if (!epassIsActiveStatus($fac['f_status'] ?? '') || epassIsDeputyWarden($fac)) {
             return false;
         }
         $desig = strtolower(trim((string)($fac['f_designation'] ?? $fac['designation'] ?? '')));
@@ -153,10 +178,7 @@ if (!function_exists('epassIsPrincipal')) {
             return true;
         }
         $role = strtolower(trim((string)($fac['f_role'] ?? $fac['role'] ?? '')));
-        if ($role === 'principal') {
-            return true;
-        }
-        return false;
+        return $role === 'principal';
     }
 }
 
@@ -169,7 +191,7 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
         $stmt = $conn->prepare("SELECT * FROM erp_student WHERE stu_regno = ?");
         $stmt->execute([$userId]);
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($student && (!isset($student['stu_status']) || strcasecmp(trim($student['stu_status']), 'Discontinued') !== 0)) {
+        if ($student && epassIsActiveStatus($student['stu_status'] ?? '')) {
             $_SESSION['student_id'] = $student['stu_id'];
             $_SESSION['student_regno'] = $student['student_regno'] = $student['stu_regno'];
             $_SESSION['student_name'] = $student['stu_fname'] . " " . $student['stu_lname'];
@@ -206,8 +228,7 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
         $stmt = $conn->prepare("SELECT * FROM erp_faculty WHERE f_id = ?");
         $stmt->execute([$userId]);
         $fac = $stmt->fetch(PDO::FETCH_ASSOC);
-        $facStatus = strtolower(trim((string)($fac['f_status'] ?? '')));
-        if ($fac && $facStatus !== 'discontinued' && $facStatus !== 'inactive') {
+        if ($fac && epassIsActiveStatus($fac['f_status'] ?? '')) {
             $_SESSION['faculty_id'] = $fac['f_id'];
             
             // 1. Advisor Check (must have a class assignment)
@@ -215,8 +236,8 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
                 $_SESSION['advisor_id'] = $fac['f_id'];
             }
             
-            // 2. HOD Check (designation is HOD or role is 1)
-            if (!isset($_SESSION['hod_id']) && ($fac['f_designation'] == 'HOD' || $fac['f_role'] == 1)) {
+            // 2. HOD Check (designation is HOD and status is Active)
+            if (!isset($_SESSION['hod_id']) && epassIsHod($fac)) {
                 $_SESSION['hod_id'] = $fac['f_id'];
             }
             
@@ -225,13 +246,12 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
                 $_SESSION['warden_id'] = $fac['f_id'];
             }
             
-            // 4. Head Warden Check (Boys Hostel final approver)
-            $isHeadWarden = ($fac['f_id'] === 'headwarden' || strcasecmp(trim((string)($fac['f_designation'] ?? '')), 'Head warden') === 0);
-            if (!isset($_SESSION['head_warden_id']) && $isHeadWarden) {
+            // 4. Deputy Warden Check (Boys Hostel final approver)
+            if (!isset($_SESSION['head_warden_id']) && epassIsDeputyWarden($fac)) {
                 $_SESSION['head_warden_id'] = $fac['f_id'];
             }
 
-            // 5. Principal Check (exclude Head Warden and non-Principal designations/roles)
+            // 5. Principal Check (exclude Deputy Warden and non-Principal designations/roles)
             if (!isset($_SESSION['principal_id']) && epassIsPrincipal($fac)) {
                 $_SESSION['principal_id'] = $fac['f_id'];
             }

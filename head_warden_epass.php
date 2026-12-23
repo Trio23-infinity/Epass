@@ -134,9 +134,9 @@ $stmt = $conn->prepare("SELECT * FROM erp_faculty WHERE f_id=?");
 $stmt->execute([$head_warden_id]);
 $head_warden = $stmt->fetch(PDO::FETCH_ASSOC);
 
-if (!$head_warden) {
-    session_destroy();
-    header("Location: head_warden_epass.php");
+if (!$head_warden || !epassIsDeputyWarden($head_warden)) {
+    unset($_SESSION['head_warden_id']);
+    header("Location: index.php");
     exit;
 }
 
@@ -170,7 +170,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (isset($_POST['reject_one'])) {
         [$tbl, $reqId] = epassSplitCompositeId($_POST['reject_one']);
         $remark = !empty($_POST['reject_reason']) ? $_POST['reject_reason'] : 'Rejected';
-        $conn->prepare("UPDATE {$tbl} SET principal_status=-1, rejected_reason=?, rejected_by='Head Warden', principal_action_date=? WHERE id=?")
+        $conn->prepare("UPDATE {$tbl} SET principal_status=-1, rejected_reason=?, rejected_by='Deputy Warden', principal_action_date=? WHERE id=?")
             ->execute([$remark, $time, $reqId]);
     }
 
@@ -198,7 +198,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
         foreach ($byTable as $tbl => $ids) {
             $phs = implode(',', array_fill(0, count($ids), '?'));
-            $conn->prepare("UPDATE {$tbl} SET principal_status=-1, rejected_reason=?, rejected_by='Head Warden', principal_action_date=? WHERE id IN ($phs)")
+            $conn->prepare("UPDATE {$tbl} SET principal_status=-1, rejected_reason=?, rejected_by='Deputy Warden', principal_action_date=? WHERE id IN ($phs)")
                 ->execute(array_merge([$remark, $time], $ids));
         }
     }
@@ -275,7 +275,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Head Warden Dashboard — Grace E-Pass</title>
+    <title>Deputy Warden Dashboard — Grace E-Pass</title>
     <link rel="icon" type="image/png" href="assets/images/epass-logo.png">
     <link rel="stylesheet" href="assets/css/epass-theme.css">
     <style>
@@ -411,7 +411,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
             <div class="epass-page-title-wrap">
                 <div class="epass-heading-icon"><i data-lucide="landmark"></i></div>
                 <div>
-                    <h1 class="epass-page-title">Head Warden Dashboard</h1>
+                    <h1 class="epass-page-title">Deputy Warden Dashboard</h1>
                     <p class="epass-page-subtitle"><?php echo htmlspecialchars($head_warden_name); ?> &middot; Final Approval &amp; Tracking</p>
                 </div>
             </div>

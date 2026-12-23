@@ -37,8 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($student) {
-            if (isset($student['stu_status']) && strcasecmp(trim($student['stu_status']), 'Discontinued') === 0) {
-                $error = 'This student account is marked as Discontinued.';
+            if (!epassIsActiveStatus($student['stu_status'] ?? '')) {
+                $stuStatusLabel = trim((string)($student['stu_status'] ?? ''));
+                $error = $stuStatusLabel !== ''
+                    ? 'This student account is marked as ' . htmlspecialchars($stuStatusLabel) . ' and is not allowed to sign in.'
+                    : 'This student account is not Active and is not allowed to sign in.';
             } else {
                 $_SESSION['user_id'] = $student['stu_regno'];
                 $_SESSION['student_id'] = $student['stu_id'];
@@ -80,9 +83,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $fac = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($fac) {
-                $facStatus = strtolower(trim((string)($fac['f_status'] ?? '')));
-                if ($facStatus === 'discontinued' || $facStatus === 'inactive') {
-                    $error = 'This faculty account is marked as ' . htmlspecialchars(trim((string)$fac['f_status'])) . ' and is not allowed to sign in.';
+                if (!epassIsActiveStatus($fac['f_status'] ?? '')) {
+                    $facStatusLabel = trim((string)($fac['f_status'] ?? ''));
+                    $error = $facStatusLabel !== ''
+                        ? 'This faculty account is marked as ' . htmlspecialchars($facStatusLabel) . ' and is not allowed to sign in.'
+                        : 'This faculty account is not Active and is not allowed to sign in.';
                 } else {
                 $_SESSION['user_id'] = $fac['f_id'];
                 $_SESSION['faculty_id'] = $fac['f_id'];
@@ -90,15 +95,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!empty($fac['cls_id']) && (int)$fac['cls_id'] > 0) {
                     $_SESSION['advisor_id'] = $fac['f_id'];
                 }
-                if (($fac['f_designation'] ?? '') === 'HOD' || ($fac['f_role'] ?? '') == 1) {
+                if (epassIsHod($fac)) {
                     $_SESSION['hod_id'] = $fac['f_id'];
                 }
                 if (epassGetRtGender((string)($fac['f_id'] ?? '')) !== null) {
                     $_SESSION['warden_id'] = $fac['f_id'];
                 }
 
-                $isHeadWarden = (($fac['f_id'] ?? '') === 'headwarden' || strcasecmp(trim((string)($fac['f_designation'] ?? '')), 'Head warden') === 0);
-                if ($isHeadWarden) {
+                if (epassIsDeputyWarden($fac)) {
                     $_SESSION['head_warden_id'] = $fac['f_id'];
                 }
 
@@ -430,7 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <?php endif; ?>
                             <?php if (isset($_SESSION['head_warden_id'])): ?>
                                 <a href="head_warden_epass.php" class="epass-btn epass-btn-secondary epass-btn-sm">
-                                    <i data-lucide="shield-check"></i> Head Warden
+                                    <i data-lucide="shield-check"></i> Deputy Warden
                                 </a>
                             <?php endif; ?>
                             <?php if (isset($_SESSION['principal_id'])): ?>

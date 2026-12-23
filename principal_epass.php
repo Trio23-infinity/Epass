@@ -135,9 +135,9 @@ $stmt = $conn->prepare("SELECT * FROM erp_faculty WHERE f_id=?");
 $stmt->execute([$principal_id]);
 $principal = $stmt->fetch(PDO::FETCH_ASSOC);
 
-if (!$principal) {
-    session_destroy();
-    header("Location: principal_epass.php");
+if (!$principal || !epassIsPrincipal($principal)) {
+    unset($_SESSION['principal_id']);
+    header("Location: index.php");
     exit;
 }
 
