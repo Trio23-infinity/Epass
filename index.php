@@ -37,11 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($student) {
-            if (!epassIsActiveStatus($student['stu_status'] ?? '')) {
-                $stuStatusLabel = trim((string)($student['stu_status'] ?? ''));
-                $error = $stuStatusLabel !== ''
-                    ? 'This student account is marked as ' . htmlspecialchars($stuStatusLabel) . ' and is not allowed to sign in.'
-                    : 'This student account is not Active and is not allowed to sign in.';
+            if (!epassIsStudentAllowed($student['stu_status'] ?? '')) {
+                $error = 'This student account is marked as Discontinued.';
             } else {
                 $_SESSION['user_id'] = $student['stu_regno'];
                 $_SESSION['student_id'] = $student['stu_id'];

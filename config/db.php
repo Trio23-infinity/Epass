@@ -148,6 +148,12 @@ if (!function_exists('epassIsActiveStatus')) {
     }
 }
 
+if (!function_exists('epassIsStudentAllowed')) {
+    function epassIsStudentAllowed(?string $status): bool {
+        return strcasecmp(trim((string)$status), 'Discontinued') !== 0;
+    }
+}
+
 if (!function_exists('epassIsHod')) {
     function epassIsHod(array $fac): bool {
         return epassIsActiveStatus($fac['f_status'] ?? '')
@@ -191,7 +197,7 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
         $stmt = $conn->prepare("SELECT * FROM erp_student WHERE stu_regno = ?");
         $stmt->execute([$userId]);
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($student && epassIsActiveStatus($student['stu_status'] ?? '')) {
+        if ($student && epassIsStudentAllowed($student['stu_status'] ?? '')) {
             $_SESSION['student_id'] = $student['stu_id'];
             $_SESSION['student_regno'] = $student['student_regno'] = $student['stu_regno'];
             $_SESSION['student_name'] = $student['stu_fname'] . " " . $student['stu_lname'];
