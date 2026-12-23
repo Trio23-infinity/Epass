@@ -54,7 +54,12 @@ if (isset($_GET['ajax_action'])) {
                                 }
                             ?>
                         </td>
-                        <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." · ".date('h:i A', strtotime($row['out_time'])); ?></td>
+                        <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." · ".date('h:i A', strtotime($row['out_time'])); ?>
+                            <?php if (!empty($row['return_date'])): ?>
+                                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Return: <?php echo htmlspecialchars($row['return_date']) . (!empty($row['return_time']) ? " · " . date('h:i A', strtotime($row['return_time'])) : ''); ?></div>
+                                <div><?php echo epassRenderDurationBadge($row['out_date'] ?? '', $row['out_time'] ?? '', $row['return_date'] ?? '', $row['return_time'] ?? ''); ?></div>
+                            <?php endif; ?>
+                        </td>
                         <td data-label="Parent Contacts">
                             <div class="adv-contacts">
                                 <?php if(!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated'){ ?>
@@ -512,7 +517,12 @@ if($row['advisor_status']==-1) $rejected[]=$row;
                                     }
                                 ?>
                             </td>
-                            <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." · ".date('h:i A', strtotime($row['out_time'])); ?></td>
+                            <td data-label="Out Time"><?php echo htmlspecialchars($row['out_date'])." · ".date('h:i A', strtotime($row['out_time'])); ?>
+                                <?php if (!empty($row['return_date'])): ?>
+                                    <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Return: <?php echo htmlspecialchars($row['return_date']) . (!empty($row['return_time']) ? " · " . date('h:i A', strtotime($row['return_time'])) : ''); ?></div>
+                                    <div><?php echo epassRenderDurationBadge($row['out_date'] ?? '', $row['out_time'] ?? '', $row['return_date'] ?? '', $row['return_time'] ?? ''); ?></div>
+                                <?php endif; ?>
+                            </td>
                             <td data-label="Parent Contacts">
                                 <div class="adv-contacts">
                                     <?php if(!empty($row['student_father_no']) && $row['student_father_no'] != 'Number Not Updated'){ ?>

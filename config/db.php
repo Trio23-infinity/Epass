@@ -300,5 +300,63 @@ if (!function_exists('epassUnionSubquery')) {
         }
         return ['erp_epass_requests', (int)$str];
     }
+
+    function epassFormatDuration(?string $outDate, ?string $outTime, ?string $retDate, ?string $retTime): string {
+        $od = trim((string)$outDate);
+        $rd = trim((string)$retDate);
+        if ($od === '' || $rd === '') {
+            return '';
+        }
+        try {
+            $ot = trim((string)$outTime) !== '' ? trim((string)$outTime) : '00:00:00';
+            $rt = trim((string)$retTime) !== '' ? trim((string)$retTime) : '00:00:00';
+            $start = new DateTime(substr($od, 0, 10) . ' ' . $ot);
+            $end = new DateTime(substr($rd, 0, 10) . ' ' . $rt);
+            if ($end < $start) {
+                return '';
+            }
+            $diff = $start->diff($end);
+            $months = ($diff->y * 12) + $diff->m;
+            $weeks = intdiv($diff->d, 7);
+            $days = $diff->d % 7;
+            $hrs = $diff->h;
+            $mins = $diff->i;
+
+            $parts = [];
+            if ($months > 0) {
+                $parts[] = $months . ($months === 1 ? ' Month' : ' Months');
+            }
+            if ($weeks > 0) {
+                $parts[] = $weeks . ($weeks === 1 ? ' Week' : ' Weeks');
+            }
+            if ($days > 0) {
+                $parts[] = $days . ($days === 1 ? ' Day' : ' Days');
+            }
+            if ($hrs > 0) {
+                $parts[] = $hrs . ($hrs === 1 ? ' hr' : ' hrs');
+            }
+            if ($mins > 0 && $months === 0 && $weeks === 0) {
+                $parts[] = $mins . ($mins === 1 ? ' min' : ' mins');
+            }
+            if (empty($parts)) {
+                $parts[] = '0 mins';
+            }
+            $label = implode(' ', $parts);
+            if (substr($od, 0, 10) === substr($rd, 0, 10)) {
+                return 'Same Day · ' . $label;
+            }
+            return $label;
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+
+    function epassRenderDurationBadge(?string $outDate, ?string $outTime, ?string $retDate, ?string $retTime): string {
+        $label = epassFormatDuration($outDate, $outTime, $retDate, $retTime);
+        if ($label === '') {
+            return '';
+        }
+        return '<span class="epass-duration-box"><i data-lucide="calendar-range" style="width:12px;height:12px;flex-shrink:0;"></i> ' . htmlspecialchars($label) . '</span>';
+    }
 }
 ?>

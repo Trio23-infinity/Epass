@@ -144,7 +144,12 @@ if (isset($_GET['ajax_action'])) {
                                 <?php } ?>
                             </div>
                         </td>
-                        <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
+                        <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?>
+                            <?php if (!empty($r['return_date'])): ?>
+                                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Return: <?php echo htmlspecialchars($r['return_date']) . (!empty($r['return_time']) ? " · " . safe_date('h:i A', $r['return_time']) : ''); ?></div>
+                                <div><?php echo epassRenderDurationBadge($r['out_date'] ?? '', $r['out_time'] ?? '', $r['return_date'] ?? '', $r['return_time'] ?? ''); ?></div>
+                            <?php endif; ?>
+                        </td>
                         <td data-label="Action">
                             <div class="hod-actions">
                                 <?php $compId = htmlspecialchars($r['req_table'] . ':' . $r['id']); ?>
@@ -182,7 +187,12 @@ if (isset($_GET['ajax_action'])) {
                             }
                             ?>
                         </td>
-                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
+                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?>
+                            <?php if (!empty($r['return_date'])): ?>
+                                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Return: <?php echo htmlspecialchars($r['return_date']) . (!empty($r['return_time']) ? " · " . safe_date('h:i A', $r['return_time']) : ''); ?></div>
+                                <div><?php echo epassRenderDurationBadge($r['out_date'] ?? '', $r['out_time'] ?? '', $r['return_date'] ?? '', $r['return_time'] ?? ''); ?></div>
+                            <?php endif; ?>
+                        </td>
                         <td data-label="Action">
                             <div class="hod-actions">
                                 <button type="button" onclick="openApproveVerified('<?php echo $compId; ?>')" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>
@@ -644,7 +654,12 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                             <?php } ?>
                                         </div>
                                     </td>
-                                    <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
+                                    <td data-label="Out Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?>
+                                        <?php if (!empty($r['return_date'])): ?>
+                                            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Return: <?php echo htmlspecialchars($r['return_date']) . (!empty($r['return_time']) ? " · " . safe_date('h:i A', $r['return_time']) : ''); ?></div>
+                                            <div><?php echo epassRenderDurationBadge($r['out_date'] ?? '', $r['out_time'] ?? '', $r['return_date'] ?? '', $r['return_time'] ?? ''); ?></div>
+                                        <?php endif; ?>
+                                    </td>
                                     <td data-label="Action">
                                         <div class="hod-actions">
                                             <?php $compId = htmlspecialchars($r['req_table'] . ':' . $r['id']); ?>
@@ -726,7 +741,12 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                                             }
                                             ?>
                                         </td>
-                                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?></td>
+                                        <td data-label="Time"><?php echo htmlspecialchars($r['out_date']) . " · " . safe_date('h:i A', $r['out_time']); ?>
+                                            <?php if (!empty($r['return_date'])): ?>
+                                                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Return: <?php echo htmlspecialchars($r['return_date']) . (!empty($r['return_time']) ? " · " . safe_date('h:i A', $r['return_time']) : ''); ?></div>
+                                                <div><?php echo epassRenderDurationBadge($r['out_date'] ?? '', $r['out_time'] ?? '', $r['return_date'] ?? '', $r['return_time'] ?? ''); ?></div>
+                                            <?php endif; ?>
+                                        </td>
                                         <td data-label="Action">
                                             <div class="hod-actions">
                                                 <button type="button" onclick="openApproveVerified('<?php echo $compId; ?>')" class="epass-btn epass-btn-success epass-btn-sm"><i data-lucide="check"></i> Approve</button>

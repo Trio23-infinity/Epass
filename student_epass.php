@@ -321,6 +321,9 @@ if (isset($_GET['ajax_action'])) {
                             <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="map-pin"></i> Address</span><span class="stu-detail-v"><?= htmlspecialchars($request['address'] ?? '') ?></span></div>
                             <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="calendar-days"></i> Return Date</span><span class="stu-detail-v"><?= htmlspecialchars(safe_date('d M, Y', $request['return_date'] ?? '')) ?></span></div>
                             <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="clock-3"></i> Return Time</span><span class="stu-detail-v"><?= htmlspecialchars(safe_date('h:i A', $request['return_time'] ?? '')) ?></span></div>
+                            <?php $stuDur = epassRenderDurationBadge($request['out_date'] ?? '', $request['out_time'] ?? '', $request['return_date'] ?? '', $request['return_time'] ?? ''); if ($stuDur !== ''): ?>
+                            <div class="stu-detail-row"><span class="stu-detail-k"><i data-lucide="calendar-range"></i> Duration</span><span class="stu-detail-v"><?= $stuDur ?></span></div>
+                            <?php endif; ?>
                             <?php endif; ?>
                         </div>
                         <?php if($request['principal_status'] != 1): ?>
@@ -1285,6 +1288,12 @@ if ($is_logged_in) {
                                 <span class="stu-detail-k"><i data-lucide="clock-3"></i> Return Time</span>
                                 <span class="stu-detail-v"><?= htmlspecialchars(safe_date('h:i A', $request['return_time'] ?? '')) ?></span>
                             </div>
+                            <?php $stuDur = epassRenderDurationBadge($request['out_date'] ?? '', $request['out_time'] ?? '', $request['return_date'] ?? '', $request['return_time'] ?? ''); if ($stuDur !== ''): ?>
+                            <div class="stu-detail-row">
+                                <span class="stu-detail-k"><i data-lucide="calendar-range"></i> Duration</span>
+                                <span class="stu-detail-v"><?= $stuDur ?></span>
+                            </div>
+                            <?php endif; ?>
                             <?php endif; ?>
                             <?php if(!empty($request['is_emergency'])): ?>
                             <div class="stu-detail-row">

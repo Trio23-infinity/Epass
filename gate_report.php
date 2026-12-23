@@ -737,6 +737,10 @@ function getStatusBadge($status, $specific_date = null) {
                                                 echo '<br><small style="color:var(--text-secondary);">Exp: ' . safe_date('d/m', $row['return_date']) . ' ' . safe_date('h:i A', $row['return_time']) . '</small>';
                                             }
                                         }
+                                        $durBadge = epassRenderDurationBadge($row['out_date'] ?? '', $row['out_time'] ?? '', $row['return_date'] ?? '', $row['return_time'] ?? '');
+                                        if ($durBadge !== '') {
+                                            echo '<br>' . $durBadge;
+                                        }
                                     }
                                 ?>
                             </td>

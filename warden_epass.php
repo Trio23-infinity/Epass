@@ -15,42 +15,11 @@ if (!function_exists('safe_date')) {
 }
 date_default_timezone_set('Asia/Kolkata');
 
-if (!function_exists('epassFormatHostelDuration')) {
-    function epassFormatHostelDuration(?string $outDate, ?string $outTime, ?string $retDate, ?string $retTime): string
-    {
-        if (empty($outDate) || empty($retDate)) {
-            return '';
-        }
-        try {
-            $d1 = new DateTime(substr($outDate, 0, 10));
-            $d2 = new DateTime(substr($retDate, 0, 10));
-            $days = (int)$d1->diff($d2)->format('%r%a');
-            if ($days < 0) {
-                return '';
-            }
-            if ($days === 0) {
-                if (!empty($outTime) && !empty($retTime)) {
-                    $t1 = strtotime($outDate . ' ' . $outTime);
-                    $t2 = strtotime($retDate . ' ' . $retTime);
-                    if ($t1 && $t2 && $t2 > $t1) {
-                        $hrs = round(($t2 - $t1) / 3600, 1);
-                        return 'Same Day (' . $hrs . 'h)';
-                    }
-                }
-                return 'Same Day';
-            }
-            return $days === 1 ? '1 Day' : $days . ' Days';
-        } catch (Throwable $e) {
-            return '';
-        }
-    }
-}
-
 if (!function_exists('epassRenderWardenRow')) {
     function epassRenderWardenRow(array $row): string
     {
         $initials = strtoupper(substr(trim((string)$row['student_name']), 0, 2));
-        $duration = epassFormatHostelDuration($row['out_date'] ?? '', $row['out_time'] ?? '', $row['return_date'] ?? '', $row['return_time'] ?? '');
+        $durationBadge = epassRenderDurationBadge($row['out_date'] ?? '', $row['out_time'] ?? '', $row['return_date'] ?? '', $row['return_time'] ?? '');
         ob_start();
         ?>
                     <tr onclick="selectWardenRow(this)">
@@ -90,12 +59,8 @@ if (!function_exists('epassRenderWardenRow')) {
                                 <?php if (!empty($row['return_date'])): ?>
                                     <div><strong style="color:var(--text-secondary);">Return:</strong> <?php echo htmlspecialchars($row['return_date']) . (!empty($row['return_time']) ? " · " . safe_date('h:i A', $row['return_time']) : ''); ?></div>
                                 <?php endif; ?>
-                                <?php if ($duration !== ''): ?>
-                                    <div style="margin-top:2px;">
-                                        <span class="epass-badge epass-badge-info" style="font-size:11px;padding:2px 8px;">
-                                            <i data-lucide="calendar-range" style="width:12px;height:12px;"></i> <?php echo htmlspecialchars($duration); ?>
-                                        </span>
-                                    </div>
+                                <?php if ($durationBadge !== ''): ?>
+                                    <div style="margin-top:2px;"><?php echo $durationBadge; ?></div>
                                 <?php endif; ?>
                             </div>
                         </td>
@@ -414,6 +379,8 @@ if (!function_exists('renderRtPassRows')) {
                 </td>
                 <td data-label="Promised Return">
                     <?php echo $promised_ts ? (safe_date('d M Y', $hr['return_date']) . '<br><small style="color:var(--text-secondary);">' . safe_date('h:i A', $hr['return_time']) . '</small>') : '<span class="muted-na">N/A</span>'; ?>
+                    <?php $hrDur = epassRenderDurationBadge($hr['out_date'] ?? '', $hr['out_time'] ?? '', $hr['return_date'] ?? '', $hr['return_time'] ?? ''); ?>
+                    <?php if ($hrDur !== ''): ?><div><?php echo $hrDur; ?></div><?php endif; ?>
                 </td>
                 <td data-label="Came Inside Time">
                     <?php if ((int)$hr['return_status'] === 1 && $actual_ts): ?>
@@ -815,6 +782,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                             <td data-label="Promised Return">
                                 <div><?php echo safe_date('d M, Y', $lr['return_date']) . ' &middot; ' . safe_date('h:i A', $lr['return_time']); ?></div>
                                 <div style="font-size:11.5px;color:var(--text-muted);">Grace until: <?php echo date('d M, h:i A', $grace_ts); ?></div>
+                                <?php echo epassRenderDurationBadge($lr['out_date'] ?? '', $lr['out_time'] ?? '', $lr['return_date'] ?? '', $lr['return_time'] ?? ''); ?>
                             </td>
                             <td data-label="Actual Return">
                                 <?php if ((int)$lr['return_status'] === 1): ?>
