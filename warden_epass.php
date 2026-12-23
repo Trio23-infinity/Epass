@@ -77,10 +77,12 @@ if (!function_exists('epassRenderWardenRow')) {
                             </div>
                         </td>
                         <td data-label="Reg No"><?php echo htmlspecialchars($row['reg_no']); ?></td>
-                        <td data-label="Dept &amp; Year">
-                            <div><?php echo htmlspecialchars($row['department'] . " - Yr " . $row['current_year']); ?></div>
+                        <td data-label="Dept &amp; Year"><?php echo htmlspecialchars($row['department'] . " - Yr " . $row['current_year']); ?></td>
+                        <td data-label="Advisor">
                             <?php if ($advisorName !== ''): ?>
-                                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;"><strong>Advisor:</strong> <?php echo htmlspecialchars($advisorName); ?></div>
+                                <span style="font-weight:600;color:var(--text-heading);"><?php echo htmlspecialchars($advisorName); ?></span>
+                            <?php else: ?>
+                                <span class="muted-na">Not Assigned</span>
                             <?php endif; ?>
                         </td>
                         <td data-label="Purpose">
@@ -168,7 +170,7 @@ if (isset($_GET['ajax_action'])) {
                 $advisorMap = epassLoadAdvisorMap($conn, $requests);
                 ob_start();
                 if (!$requests)
-                    echo "<tr><td colspan='7' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>";
+                    echo "<tr><td colspan='8' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>";
                 foreach ($requests as $row) {
                     echo epassRenderWardenRow($row, $advisorMap[(int)($row['cls_id'] ?? 0)] ?? '');
                 }
@@ -761,6 +763,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                         <th>Student</th>
                         <th>Reg No</th>
                         <th>Dept &amp; Year</th>
+                        <th>Advisor</th>
                         <th>Purpose</th>
                         <th>Out &amp; Return</th>
                         <th>Parent Contact</th>
@@ -769,7 +772,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                 </thead>
                 <tbody id="wardenTableBody">
                     <?php if (!$requests)
-                        echo "<tr><td colspan='7' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>"; ?>
+                        echo "<tr><td colspan='8' style='text-align:center;padding:48px 20px;color:var(--text-muted);font-weight:600;'>No pending approvals found.</td></tr>"; ?>
                     <?php foreach ($requests as $row) {
                         echo epassRenderWardenRow($row, $advisorMap[(int)($row['cls_id'] ?? 0)] ?? '');
                     } ?>
