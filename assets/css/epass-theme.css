@@ -81,6 +81,7 @@ html {
 body {
     margin: 0;
     min-height: 100vh;
+    padding-bottom: 84px;
     font-family: 'Manrope', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 15px;
     line-height: 1.5;
@@ -684,12 +685,18 @@ svg.epass-icon {
 
 /* ================= FOOTER ================= */
 .epass-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
     background: var(--primary);
     color: #ffffff;
     text-align: center;
-    padding: 14px 20px;
-    font-size: 13px;
+    padding: 9px 18px;
+    font-size: 12.5px;
     font-weight: 500;
+    box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.12);
 }
 
 .epass-footer-inner {
@@ -735,9 +742,12 @@ svg.epass-icon {
 }
 
 @media (max-width: 768px) {
+    body {
+        padding-bottom: 124px;
+    }
     .epass-footer {
-        padding: 14px 14px;
-        font-size: 12.5px;
+        padding: 10px 12px;
+        font-size: 12px;
     }
     .epass-footer-credits {
         font-size: 12px;
