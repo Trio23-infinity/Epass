@@ -250,7 +250,7 @@ if (isset($_GET['reg_no'])) {
             $retStmt->execute([$reg_no]);
             $hostel_return = $retStmt->fetch(PDO::FETCH_ASSOC);
 
-            if (!$hostel_return) {
+            if (!$hostel_return && !isset($_GET['returned'])) {
                 $search_error = "No active approved e-pass found, or the pass expired 10 minutes ago.";
                 
                 // Fetch history if no active pass found
