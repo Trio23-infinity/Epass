@@ -102,20 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['head_warden_id'] = $fac['f_id'];
                 }
 
-                $allowed_as_principal = false;
-                if (!$isHeadWarden) {
-                    $role_candidates = ['role', 'f_role', 'designation', 'f_designation', 'user_type', 'type', 'position', 'f_position', 'is_principal', 'isPrincipal'];
-                    foreach ($role_candidates as $rk) {
-                        if (isset($fac[$rk]) && $fac[$rk] !== null) {
-                            $lv = strtolower(trim((string)$fac[$rk]));
-                            if ($lv === 'principal' || strpos($lv, 'principal') !== false || $lv === '1' || $lv === 'yes' || $lv === 'y') {
-                                $allowed_as_principal = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-                if ($allowed_as_principal) {
+                if (epassIsPrincipal($fac)) {
                     $_SESSION['principal_id'] = $fac['f_id'];
                 }
 

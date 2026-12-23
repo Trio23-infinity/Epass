@@ -142,6 +142,24 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (!function_exists('epassIsPrincipal')) {
+    function epassIsPrincipal(array $fac): bool {
+        $isHeadWarden = (($fac['f_id'] ?? '') === 'headwarden' || strcasecmp(trim((string)($fac['f_designation'] ?? '')), 'Head warden') === 0);
+        if ($isHeadWarden) {
+            return false;
+        }
+        $desig = strtolower(trim((string)($fac['f_designation'] ?? $fac['designation'] ?? '')));
+        if ($desig === 'principal') {
+            return true;
+        }
+        $role = strtolower(trim((string)($fac['f_role'] ?? $fac['role'] ?? '')));
+        if ($role === 'principal') {
+            return true;
+        }
+        return false;
+    }
+}
+
 // Session Bridging: Automatically login users who are already logged in via main GracER portal
 if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset($_SESSION['faculty_id'])) {
     $userId = $_SESSION['user_id'];
@@ -213,23 +231,9 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
                 $_SESSION['head_warden_id'] = $fac['f_id'];
             }
 
-            // 5. Principal Check (exclude Head Warden)
-            if (!isset($_SESSION['principal_id']) && !$isHeadWarden) {
-                $allowed_as_principal = false;
-                $role_candidates = ['role', 'f_role', 'designation', 'f_designation', 'user_type', 'type', 'position', 'f_position', 'is_principal', 'isPrincipal'];
-                foreach ($role_candidates as $rk) {
-                    if (isset($fac[$rk]) && $fac[$rk] !== null) {
-                        $v = trim((string) $fac[$rk]);
-                        $lv = strtolower($v);
-                        if ($lv === 'principal' || strpos($lv, 'principal') !== false || $lv === '1' || $lv === 'yes' || $lv === 'y') {
-                            $allowed_as_principal = true;
-                            break;
-                        }
-                    }
-                }
-                if ($allowed_as_principal) {
-                    $_SESSION['principal_id'] = $fac['f_id'];
-                }
+            // 5. Principal Check (exclude Head Warden and non-Principal designations/roles)
+            if (!isset($_SESSION['principal_id']) && epassIsPrincipal($fac)) {
+                $_SESSION['principal_id'] = $fac['f_id'];
             }
         }
     }
