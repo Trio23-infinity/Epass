@@ -750,6 +750,18 @@ svg.epass-icon {
 }
 
 /* ================= MODALS ================= */
+.epass-modal-overlay {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+}
+
+.epass-modal-card {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    margin: auto;
+}
+
 .epass-modal-backdrop {
     animation: epassFadeIn 180ms ease both;
 }
@@ -760,13 +772,13 @@ svg.epass-icon {
 
 /* ================= KEYFRAMES ================= */
 @keyframes epassPageIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes epassTabPanelIn {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes epassFadeIn {
