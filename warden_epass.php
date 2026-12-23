@@ -557,6 +557,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
             .warden-actions .epass-btn { flex: 1; }
         }
     </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
 </head>
 <body>
 <div class="warden-shell">
@@ -848,6 +849,9 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                     <div class="warden-filter-group" style="align-self:flex-end;">
                         <button type="submit" class="epass-btn epass-btn-primary"><i data-lucide="search"></i> Filter Arrivals</button>
                     </div>
+                    <div class="warden-filter-group" style="align-self:flex-end;">
+                        <button type="button" onclick="downloadArrivalPDF()" class="epass-btn epass-btn-secondary"><i data-lucide="file-down"></i> Download PDF</button>
+                    </div>
                     <?php if ($arrival_q !== '' || $arrival_from !== $today || $arrival_to !== $today): ?>
                     <div class="warden-filter-group" style="align-self:flex-end;">
                         <a href="warden_epass.php?tab=arrival" class="epass-btn epass-btn-secondary">Reset</a>
@@ -855,7 +859,16 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                     <?php endif; ?>
                 </form>
             </section>
-            <section class="epass-table-wrap">
+            <section class="epass-table-wrap" id="arrivalReportContent">
+                <div id="arrivalPdfHeader" style="display:none;padding:12px 16px 8px;border-bottom:1px solid #e5e7eb;margin-bottom:8px;">
+                    <div style="font-size:16px;font-weight:700;color:#111827;">Grace College of Engineering &mdash; <?php echo htmlspecialchars($warden_role); ?> Next Arrival Tracking Report</div>
+                    <div style="font-size:12px;color:#4b5563;margin-top:4px;">
+                        RT: <?php echo htmlspecialchars($warden_name); ?> &middot;
+                        From: <?php echo htmlspecialchars($arrival_from); ?> &middot;
+                        To: <?php echo htmlspecialchars($arrival_to); ?> &middot;
+                        Total Expected Arrivals: <?php echo $arrival_count; ?>
+                    </div>
+                </div>
                 <table class="epass-table">
                     <thead>
                         <tr>
@@ -883,19 +896,16 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                         <label class="warden-filter-label" for="historyQInput">Search Student Past E-Pass History</label>
                         <div class="epass-input-wrap">
                             <span class="epass-input-icon"><i data-lucide="search"></i></span>
-                            <input type="text" id="historyQInput" name="history_q" class="epass-input" value="<?php echo htmlspecialchars($history_q); ?>" placeholder="Enter Reg No, Student Name, Dept, or Room No...">
+                            <input type="text" id="historyQInput" name="history_q" class="epass-input" value="<?php echo htmlspecialchars($history_q); ?>" placeholder="Type Reg No, Student Name, Dept, or Room No..." oninput="filterRtHistoryTable()">
                         </div>
                     </div>
                     <div class="warden-filter-group">
                         <label class="warden-filter-label" for="historyFromInput">From Date</label>
-                        <input type="date" id="historyFromInput" name="history_from" class="epass-input" value="<?php echo htmlspecialchars($history_from); ?>">
+                        <input type="date" id="historyFromInput" name="history_from" class="epass-input" value="<?php echo htmlspecialchars($history_from); ?>" onchange="this.form.submit()">
                     </div>
                     <div class="warden-filter-group">
                         <label class="warden-filter-label" for="historyToInput">To Date</label>
-                        <input type="date" id="historyToInput" name="history_to" class="epass-input" value="<?php echo htmlspecialchars($history_to); ?>">
-                    </div>
-                    <div class="warden-filter-group" style="align-self:flex-end;">
-                        <button type="submit" class="epass-btn epass-btn-primary"><i data-lucide="search"></i> Filter History</button>
+                        <input type="date" id="historyToInput" name="history_to" class="epass-input" value="<?php echo htmlspecialchars($history_to); ?>" onchange="this.form.submit()">
                     </div>
                     <?php if ($history_q !== '' || $history_from !== $today || $history_to !== $today): ?>
                     <div class="warden-filter-group" style="align-self:flex-end;">
@@ -916,7 +926,7 @@ if (isset($_GET['track_date']) && !empty($_GET['track_date'])) {
                             <th>Status</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="rtHistoryTableBody">
                         <?php renderRtPassRows($history_rows, 'No past hostel e-pass records found.'); ?>
                     </tbody>
                 </table>
@@ -1044,6 +1054,35 @@ function filterWardenTable() {
         if (!q) { tr.style.display = ''; return; }
         tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
     });
+}
+
+function filterRtHistoryTable() {
+    const q = (document.getElementById('historyQInput')?.value || '').toLowerCase().trim();
+    document.querySelectorAll('#rtHistoryTableBody tr').forEach(tr => {
+        if (!q) { tr.style.display = ''; return; }
+        tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+function downloadArrivalPDF() {
+    const source = document.getElementById('arrivalReportContent');
+    if (!source) return;
+    if (typeof html2pdf !== 'function') {
+        window.print();
+        return;
+    }
+    const clone = source.cloneNode(true);
+    const hdr = clone.querySelector('#arrivalPdfHeader');
+    if (hdr) hdr.style.display = 'block';
+    const fromVal = document.getElementById('arrivalFromInput')?.value || '<?php echo date("Y-m-d"); ?>';
+    const toVal = document.getElementById('arrivalToInput')?.value || '<?php echo date("Y-m-d"); ?>';
+    html2pdf().set({
+        margin: [0.3, 0.3, 0.3, 0.3],
+        filename: 'Next_Arrival_Tracking_' + fromVal + '_to_' + toVal + '.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
+    }).from(clone).save();
 }
 
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
