@@ -195,7 +195,7 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
     
     // Check if Student
     if (!isset($_SESSION['student_regno'])) {
-        $stmt = $conn->prepare("SELECT * FROM erp_student WHERE stu_regno = ? ORDER BY CASE WHEN LOWER(TRIM(COALESCE(stu_status,''))) = 'active' THEN 0 WHEN LOWER(TRIM(COALESCE(stu_status,''))) NOT IN ('discontinued','dropout') THEN 1 ELSE 2 END ASC LIMIT 1");
+        $stmt = $conn->prepare("SELECT s.* FROM erp_student s LEFT JOIN erp_class c ON s.cls_id = c.cls_id WHERE s.stu_regno = ? ORDER BY COALESCE(c.cls_acdstyr, 0) DESC, CASE WHEN LOWER(TRIM(COALESCE(s.stu_status,''))) IN ('discontinued','dropout') THEN 1 ELSE 0 END ASC, CASE WHEN LOWER(TRIM(COALESCE(s.stu_status,''))) = 'active' THEN 0 ELSE 1 END ASC, s.cls_id DESC LIMIT 1");
         $stmt->execute([$userId]);
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($student && epassIsStudentAllowed($student['stu_status'] ?? '')) {

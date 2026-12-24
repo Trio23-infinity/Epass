@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         // 1. Check Student by stu_regno
-        $stmt = $conn->prepare("SELECT * FROM erp_student WHERE stu_regno = ? ORDER BY CASE WHEN LOWER(TRIM(COALESCE(stu_status,''))) = 'active' THEN 0 WHEN LOWER(TRIM(COALESCE(stu_status,''))) NOT IN ('discontinued','dropout') THEN 1 ELSE 2 END ASC LIMIT 1");
+        $stmt = $conn->prepare("SELECT s.* FROM erp_student s LEFT JOIN erp_class c ON s.cls_id = c.cls_id WHERE s.stu_regno = ? ORDER BY COALESCE(c.cls_acdstyr, 0) DESC, CASE WHEN LOWER(TRIM(COALESCE(s.stu_status,''))) IN ('discontinued','dropout') THEN 1 ELSE 0 END ASC, CASE WHEN LOWER(TRIM(COALESCE(s.stu_status,''))) = 'active' THEN 0 ELSE 1 END ASC, s.cls_id DESC LIMIT 1");
         $stmt->execute([$login_id]);
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
 

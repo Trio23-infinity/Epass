@@ -442,7 +442,7 @@ if (!$is_logged_in) {
 if ($is_logged_in) {
     $reg_no = $_SESSION['student_regno'] ?? $_SESSION['user_id'];
     /* ================= FETCH STUDENT ================= */
-    $stmt = $conn->prepare("SELECT * FROM erp_student WHERE (stu_regno = ? OR stu_id = ?) ORDER BY CASE WHEN LOWER(TRIM(COALESCE(stu_status,''))) = 'active' THEN 0 WHEN LOWER(TRIM(COALESCE(stu_status,''))) NOT IN ('discontinued','dropout') THEN 1 ELSE 2 END ASC LIMIT 1");
+    $stmt = $conn->prepare("SELECT s.* FROM erp_student s LEFT JOIN erp_class c ON s.cls_id = c.cls_id WHERE (s.stu_regno = ? OR s.stu_id = ?) ORDER BY COALESCE(c.cls_acdstyr, 0) DESC, CASE WHEN LOWER(TRIM(COALESCE(s.stu_status,''))) IN ('discontinued','dropout') THEN 1 ELSE 0 END ASC, CASE WHEN LOWER(TRIM(COALESCE(s.stu_status,''))) = 'active' THEN 0 ELSE 1 END ASC, s.cls_id DESC LIMIT 1");
     $stmt->execute([$reg_no, $reg_no]);
     $student = $stmt->fetch(PDO::FETCH_ASSOC);
 
