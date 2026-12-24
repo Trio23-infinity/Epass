@@ -471,6 +471,31 @@ if ($is_logged_in) {
     $is_hostel = strtolower(trim($student['stu_hostel'] ?? '')) === "yes";
     $_SESSION['student_is_hostel'] = $is_hostel;
     $req_table = $is_hostel ? 'epass_hostel_request' : 'erp_epass_requests';
+
+    /* ================= SYNC PENDING REQUEST CLASS & SEMESTER ================= */
+    $syncClsId = (int)($student['cls_id'] ?? 0);
+    if ($syncClsId > 0) {
+        $syncStmt = $conn->prepare("
+            UPDATE {$req_table}
+            SET cls_id = ?, department = ?, course = ?, current_year = ?, current_sem = ?
+            WHERE reg_no = ?
+              AND advisor_status = 0
+              AND hod_status = 0
+              AND cancel_status = 0
+              AND (
+                  cls_id != ?
+                  OR department != ?
+                  OR course != ?
+                  OR current_year != ?
+                  OR current_sem != ?
+              )
+        ");
+        $syncStmt->execute([
+            $syncClsId, $mapped_dept, $course, $current_year, $current_sem,
+            $reg_no,
+            $syncClsId, $mapped_dept, $course, $current_year, $current_sem,
+        ]);
+    }
 }
 
 /* ================= APPLY LOGIC (IF LOGGED IN) ================= */
