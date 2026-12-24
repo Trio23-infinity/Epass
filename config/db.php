@@ -189,6 +189,39 @@ if (!function_exists('epassIsPrincipal')) {
     }
 }
 
+if (!function_exists('epassResolveStudentDept')) {
+    function epassResolveStudentDept(array $student, string $fallbackClsDept = ''): string {
+        $regno = trim((string)($student['stu_regno'] ?? ''));
+        if (strlen($regno) >= 9) {
+            $branchCode = substr($regno, 6, 3);
+            $mapping = [
+                '243' => 'AI&DS',
+                '104' => 'CSE',
+                '105' => 'EEE',
+                '106' => 'ECE',
+                '114' => 'MECH',
+                '103' => 'CIVIL',
+                '631' => 'MBA',
+                '405' => 'M.E. Computer Engineering',
+                '401' => 'M.E. Applied Electronic Engineering',
+                '411' => 'M.E. Power System and Engineering',
+            ];
+            if (isset($mapping[$branchCode])) {
+                return $mapping[$branchCode];
+            }
+        }
+        $rawDept = trim((string)($student['stu_dept'] ?? ''));
+        if ($rawDept !== '' && stripos($rawDept, 'select') === false) {
+            return $rawDept;
+        }
+        $clsDept = trim($fallbackClsDept);
+        if ($clsDept !== '' && strtoupper($clsDept) !== 'H&S') {
+            return $clsDept;
+        }
+        return 'Unknown';
+    }
+}
+
 // Session Bridging: Automatically login users who are already logged in via main GracER portal
 if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset($_SESSION['faculty_id'])) {
     $userId = $_SESSION['user_id'];
@@ -203,30 +236,7 @@ if (isset($_SESSION['user_id']) && !isset($_SESSION['student_regno']) && !isset(
             $_SESSION['student_regno'] = $student['student_regno'] = $student['stu_regno'];
             $_SESSION['student_name'] = $student['stu_fname'] . " " . $student['stu_lname'];
             
-            // Replicate student department mapping
-            $mapped_dept = 'Unknown';
-            if (strlen($userId) >= 9) {
-                $branchCode = substr($userId, 6, 3);
-                $mapping = [
-                    '243' => 'AI&DS',
-                    '104' => 'CSE',
-                    '105' => 'EEE',
-                    '106' => 'ECE',
-                    '114' => 'MECH',
-                    '103' => 'CIVIL',
-                    '631' => 'MBA',
-                    '405' => 'M.E. Computer Engineering',
-                    '401' => 'M.E. Applied Electronic Engineering',
-                    '411' => 'M.E. Power System and Engineering'
-                ];
-                if (isset($mapping[$branchCode])) {
-                    $mapped_dept = $mapping[$branchCode];
-                }
-            }
-            if ($mapped_dept === 'Unknown' && !empty($student['stu_dept'])) {
-                $mapped_dept = $student['stu_dept'];
-            }
-            $_SESSION['student_dept'] = $mapped_dept;
+            $_SESSION['student_dept'] = epassResolveStudentDept($student);
         }
     }
     

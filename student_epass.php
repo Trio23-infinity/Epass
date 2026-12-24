@@ -6,27 +6,8 @@ session_start();
 require_once "config/db.php";
 date_default_timezone_set("Asia/Kolkata");
 
-function getStudentDept($student) {
-    $regno = $student['stu_regno'] ?? '';
-    if (strlen($regno) >= 9) {
-        $branchCode = substr($regno, 6, 3);
-        $mapping = [
-            '243' => 'AI&DS',
-            '104' => 'CSE',
-            '105' => 'EEE',
-            '106' => 'ECE',
-            '114' => 'MECH',
-            '103' => 'CIVIL',
-            '631' => 'MBA',
-            '405' => 'M.E. Computer Engineering',
-            '401' => 'M.E. Applied Electronic Engineering',
-            '411' => 'M.E. Power System and Engineering'
-        ];
-        if (isset($mapping[$branchCode])) {
-            return $mapping[$branchCode];
-        }
-    }
-    return !empty($student['stu_dept']) ? $student['stu_dept'] : 'Unknown';
+function getStudentDept($student, string $fallbackClsDept = '') {
+    return epassResolveStudentDept(is_array($student) ? $student : [], $fallbackClsDept);
 }
 
 function safe_date($format, $time_str) {
@@ -1128,7 +1109,7 @@ if ($is_logged_in) {
                     <h1 class="stu-greet-name">Hello, <?= htmlspecialchars(trim($student['stu_fname'] . ' ' . $student['stu_lname'])) ?></h1>
                     <div class="stu-greet-meta">
                         <span><i data-lucide="id-card"></i> <?= htmlspecialchars($student['stu_regno']) ?></span>
-                        <span><i data-lucide="building"></i> <?= htmlspecialchars($student['stu_dept']) ?></span>
+                        <span><i data-lucide="building"></i> <?= htmlspecialchars($mapped_dept) ?></span>
                         <span><i data-lucide="calendar-days"></i> Sem <?= htmlspecialchars((string)$current_sem) ?></span>
                     </div>
                 </div>

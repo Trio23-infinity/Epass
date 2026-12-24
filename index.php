@@ -45,29 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['student_regno'] = $student['stu_regno'];
                 $_SESSION['student_name'] = trim($student['stu_fname'] . ' ' . $student['stu_lname']);
 
-                $mapped_dept = 'Unknown';
-                if (strlen($student['stu_regno']) >= 9) {
-                    $branchCode = substr($student['stu_regno'], 6, 3);
-                    $mapping = [
-                        '243' => 'AI&DS',
-                        '104' => 'CSE',
-                        '105' => 'EEE',
-                        '106' => 'ECE',
-                        '114' => 'MECH',
-                        '103' => 'CIVIL',
-                        '631' => 'MBA',
-                        '405' => 'M.E. Computer Engineering',
-                        '401' => 'M.E. Applied Electronic Engineering',
-                        '411' => 'M.E. Power System and Engineering',
-                    ];
-                    if (isset($mapping[$branchCode])) {
-                        $mapped_dept = $mapping[$branchCode];
-                    }
-                }
-                if ($mapped_dept === 'Unknown' && !empty($student['stu_dept'])) {
-                    $mapped_dept = $student['stu_dept'];
-                }
-                $_SESSION['student_dept'] = $mapped_dept;
+                $_SESSION['student_dept'] = epassResolveStudentDept($student);
                 session_write_close();
 
                 header("Location: student_epass.php");
